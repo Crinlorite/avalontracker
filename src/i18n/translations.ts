@@ -266,6 +266,7 @@ const en: Dict = {
   "profile.displayNameHelp": "If filled, it will be used in the app instead of your Discord username. Clan admins can also override it.",
   "profile.displayNamePlaceholderEmpty": "No custom name",
   "profile.saveError": "Could not save",
+  "deletion.mergeBlocked": "Your guest account has a deletion request pending. Cancel it before signing in with Discord if you want to keep your maps.",
 };
 
 // — Español (referencia base) —
@@ -497,6 +498,7 @@ const es: Dict = {
   "profile.displayNameHelp": "Si lo rellenas, se usará en la app en vez de tu username Discord. Los admins de tus clanes también pueden sobrescribirlo.",
   "profile.displayNamePlaceholderEmpty": "Sin nombre custom",
   "profile.saveError": "Error al guardar",
+  "deletion.mergeBlocked": "Tu cuenta de invitado tiene una solicitud de borrado pendiente. Anúlala antes de entrar con Discord si quieres conservar tus mapas.",
 };
 
 // — Alemán —

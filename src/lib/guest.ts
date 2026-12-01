@@ -55,9 +55,14 @@ export function verifyClaim(value: string | undefined, now = Date.now()): string
   return guestId;
 }
 
+// La fusión se deshace: el invitado tiene una solicitud de borrado pendiente.
+class MergeBlockedByDeletion extends Error {}
+
 // Pasa todo lo del invitado a la cuenta real y borra el invitado. Solo
 // actúa si `guestId` sigue siendo un invitado y es distinto del destino.
-// Devuelve cuántos mapas se han pasado (0 si no había nada que hacer).
+// Devuelve cuántos mapas se han pasado (0 si no había nada que hacer). Un
+// invitado con una solicitud de borrado pendiente no se fusiona: sus datos no
+// pueden acabar en otra cuenta (devuelve 0 y no mueve nada).
 export async function mergeGuestInto(guestId: string, userId: string): Promise<number> {
   if (guestId === userId) return 0;
   return prisma.$transaction(async (tx) => {
@@ -79,8 +84,14 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
     await tx.route.updateMany({ where: { disabledById: guestId }, data: { disabledById: userId } });
     await tx.routeHop.updateMany({ where: { statusSetById: guestId }, data: { statusSetById: userId } });
     await tx.auditLog.updateMany({ where: { userId: guestId }, data: { userId } });
+    // Al final, para cubrir también una solicitud que llegue mientras se fusiona:
+    // lanzar deshace todo lo movido.
+    if (await tx.accountDeletionRequest.findUnique({ where: { pendingKey: guestId }, select: { id: true } })) throw new MergeBlockedByDeletion();
     await tx.user.delete({ where: { id: guestId } });
     return maps.count;
+  }).catch((err) => {
+    if (err instanceof MergeBlockedByDeletion) return 0;
+    throw err;
   });
 }
 

@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSidebarToggle } from "@/components/layout/SidebarToggleContext";
 import type { AppRole } from "@/generated/prisma/client";
+import toast from "react-hot-toast";
 import { keepMapsWithDiscord } from "@/components/map/guest-actions";
 import { BrandMark } from "@/components/brand/BrandMark";
 
@@ -127,7 +128,7 @@ export function Sidebar() {
 
         {isGuest && (
           <button
-            onClick={() => keepMapsWithDiscord(pathname)}
+            onClick={() => keepMapsWithDiscord(pathname, () => toast.error(t("deletion.mergeBlocked")))}
             className="mb-2 rounded-md bg-[#5865F2] px-3 py-2 text-sm font-semibold text-white hover:bg-[#4752c4]"
           >{t("guest.banner.cta")}</button>
         )}
