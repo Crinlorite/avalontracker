@@ -94,7 +94,7 @@ Puedes tener hasta 3 mapas personales. Puedes dejar el servicio y pedir el borra
 - Un mapa de clan va unido a un servidor de Discord. Solo puede crearlo quien sea propietario o administrador de ese servidor, o tenga permiso para gestionarlo, y haya instalado en él Vigil Bot, el bot de Crintech Studios que lee los roles del servidor.
 - Dentro del clan hay cuatro niveles: Admin, Editor, Colaborador y Observador. El Admin los asigna a partir de los roles de Discord. Quien crea el clan es siempre Admin.
 - El Admin decide qué permisos tiene cada miembro, configura el webhook de Discord, puede consultar el registro de acciones del clan (quién hizo qué) y puede borrar el clan con todo su contenido. Es responsable de a quién da acceso y del webhook que configura.
-- Lo que aportas a un mapa de clan lo ven los demás miembros y se queda en el mapa aunque salgas del clan. Si borras tu cuenta, se queda sin tu nombre.
+- Lo que aportas a un mapa de clan lo ven los demás miembros y se queda en el mapa aunque salgas del clan. Si borras tu cuenta, las rutas que creaste se borran del mapa y lo demás se queda sin tu nombre.
 - Dentro de la aplicación no existe un administrador general: no tenemos ningún panel para entrar en los mapas de los clanes. Solo accedemos a los datos guardados cuando hace falta para atender una petición tuya, un aviso sobre contenido, una obligación legal o un problema de seguridad.
 
 7. Envíos a Discord (webhooks)
@@ -109,7 +109,7 @@ Puedes tener hasta 3 mapas personales. Puedes dejar el servicio y pedir el borra
 9. Tu contenido
 Tu contenido es lo que escribes en Avalon Tracker: nombres de mapas y clanes, rutas, portales, notas, partes de seguridad, textos de cabecera de los envíos a Discord, el nombre de tu dispositivo y los mensajes que mandas por el formulario de feedback.
 - Sigue siendo tuyo. Nos das permiso, gratis y solo para hacer funcionar el servicio, para guardarlo, mostrarlo a quienes tú o el Admin de tu clan habéis dado acceso, sincronizarlo entre tus dispositivos y enviarlo a Discord cuando lo pidas.
-- Ese permiso termina cuando borras el contenido o tu cuenta, con dos salvedades: lo borrado pasa 7 días en la papelera antes de eliminarse, y lo que aportaste a mapas de otros se queda en ellos sin tu nombre.
+- Ese permiso termina cuando borras el contenido o tu cuenta, con dos salvedades: lo borrado pasa 7 días en la papelera antes de eliminarse, y de lo que aportaste a mapas de otros puede quedar, sin tu nombre, lo que explica la Política de privacidad.
 - Respondes de lo que escribes y de tener derecho a compartirlo.
 - Los mensajes de feedback se registran como tiques en nuestro sistema de soporte, que funciona sobre Discord. Podemos usar tus sugerencias para mejorar Avalon Tracker sin deberte nada por ello.
 
@@ -216,7 +216,7 @@ You can have up to 3 personal maps. You can stop using the service and ask for y
 - A clan map is tied to a Discord server. It can only be created by someone who owns or administers that server, or has permission to manage it, and who has installed Vigil Bot there, the Crintech Studios bot that reads the server's roles.
 - A clan has four levels: Admin, Editor, Contributor and Viewer. The Admin assigns them based on Discord roles. Whoever creates the clan is always an Admin.
 - The Admin decides each member's permissions, sets up the Discord webhook, can view the clan's action log (who did what) and can delete the clan with all its content. The Admin is responsible for who is given access and for the webhook they set up.
-- What you add to a clan map is visible to the other members and stays in the map even if you leave the clan. If you delete your account, it stays without your name.
+- What you add to a clan map is visible to the other members and stays in the map even if you leave the clan. If you delete your account, the routes you created are deleted from the map and the rest stays without your name.
 - There is no general administrator inside the application: we have no panel for entering clan maps. We only access stored data when needed to handle a request from you, a notice about content, a legal obligation or a security problem.
 
 7. Sending to Discord (webhooks)
@@ -231,7 +231,7 @@ You can have up to 3 personal maps. You can stop using the service and ask for y
 9. Your content
 Your content is what you write in Avalon Tracker: map and clan names, routes, portals, notes, security reports, header texts for Discord posts, your device name and the messages you send through the feedback form.
 - It remains yours. You give us permission, free of charge and only to run the service, to store it, show it to the people you or your clan Admin have given access to, sync it across your devices and send it to Discord when you ask.
-- That permission ends when you delete the content or your account, with two exceptions: deleted items spend 7 days in the trash before being removed, and what you added to other people's maps stays there without your name.
+- That permission ends when you delete the content or your account, with two exceptions: deleted items spend 7 days in the trash before being removed, and of what you added to other people's maps, what the Privacy Policy describes may remain, without your name.
 - You are responsible for what you write and for having the right to share it.
 - Feedback messages are recorded as tickets in our support system, which runs on Discord. We may use your suggestions to improve Avalon Tracker without owing you anything for them.
 
