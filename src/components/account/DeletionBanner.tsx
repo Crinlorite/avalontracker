@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { showStickyError } from "@/components/account/sticky-error";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDeletionRequest } from "@/hooks/useDeletionRequest";
 import { formatMadridDate } from "@/lib/time";
@@ -17,7 +18,7 @@ export function DeletionNotice({ info, onChanged }: { info: Pending; onChanged: 
       toast.success(t("deletion.cancelled"));
       onChanged();
     } else {
-      toast.error(t("deletion.sendError"));
+      showStickyError(t("deletion.sendError"), t("common.close"));
     }
   };
   return (

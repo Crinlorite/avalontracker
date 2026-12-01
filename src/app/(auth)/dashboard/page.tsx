@@ -8,7 +8,7 @@ import { roleLabel, roleBadgeColor } from "@/lib/role-ui";
 import { CreateClanModal } from "@/components/clan/CreateClanModal";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
-import toast from "react-hot-toast";
+import { showStickyError } from "@/components/account/sticky-error";
 import { keepMapsWithDiscord } from "@/components/map/guest-actions";
 
 export default function DashboardPage() {
@@ -39,7 +39,7 @@ export default function DashboardPage() {
             <p className="mt-1 text-sm text-slate-300">{t("guest.banner.body")}</p>
           </div>
           <button
-            onClick={() => keepMapsWithDiscord("/dashboard", () => toast.error(t("deletion.mergeBlocked")))}
+            onClick={() => keepMapsWithDiscord("/dashboard", () => showStickyError(t("deletion.mergeBlocked"), t("common.close")))}
             className="rounded-lg bg-[#5865F2] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4752c4]"
           >{t("guest.banner.cta")}</button>
         </section>

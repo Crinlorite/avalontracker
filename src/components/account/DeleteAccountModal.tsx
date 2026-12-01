@@ -2,6 +2,7 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
+import { showStickyError } from "@/components/account/sticky-error";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { submitDeletionRequest } from "./deletion-client";
 
@@ -27,7 +28,7 @@ export function DeleteAccountModal({ isGuest, username, onClose, onSent }: { isG
       onSent();
       onClose();
     } else {
-      toast.error(t(r === "tooMany" ? "deletion.tooMany" : "deletion.sendError"));
+      showStickyError(t(r === "tooMany" ? "deletion.tooMany" : "deletion.sendError"), t("common.close"));
     }
   };
 

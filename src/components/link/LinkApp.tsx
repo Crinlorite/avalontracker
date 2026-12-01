@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { signIn } from "next-auth/react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import toast from "react-hot-toast";
+import { showStickyError } from "@/components/account/sticky-error";
 import { keepMapsWithDiscord } from "@/components/map/guest-actions";
 
 export function LinkApp({ state, code }: { state: "signin" | "guest" | "ready"; code?: string }) {
@@ -19,7 +19,7 @@ export function LinkApp({ state, code }: { state: "signin" | "guest" | "ready"; 
         </>)}
         {state === "guest" && (<>
           <p className="mt-3 text-slate-300">{t("link.guest")}</p>
-          <button onClick={() => keepMapsWithDiscord("/link/app", () => toast.error(t("deletion.mergeBlocked")))} className="mt-5 rounded-xl bg-[#5865F2] px-6 py-3 font-semibold text-white hover:bg-[#4752c4]">{t("guest.banner.cta")}</button>
+          <button onClick={() => keepMapsWithDiscord("/link/app", () => showStickyError(t("deletion.mergeBlocked"), t("common.close")))} className="mt-5 rounded-xl bg-[#5865F2] px-6 py-3 font-semibold text-white hover:bg-[#4752c4]">{t("guest.banner.cta")}</button>
         </>)}
         {state === "ready" && deepLink && code && (<>
           <p className="mt-3 text-slate-300">{t("link.ready")}</p>

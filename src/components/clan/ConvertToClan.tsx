@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { showStickyError } from "@/components/account/sticky-error";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { keepMapsWithDiscord } from "@/components/map/guest-actions";
 
@@ -18,7 +19,7 @@ export function ConvertToClan({ clanId, isGuest, onDone }: { clanId: string; isG
       <div className="space-y-3 text-sm text-slate-300">
         <p>{t("convert.body")}</p>
         <p className="text-slate-400">{t("convert.guestFirst")}</p>
-        <button onClick={() => keepMapsWithDiscord(`/clan/${clanId}/settings`, () => toast.error(t("deletion.mergeBlocked")))} className="rounded bg-[#5865F2] px-3 py-2 font-semibold text-white hover:bg-[#4752c4]">
+        <button onClick={() => keepMapsWithDiscord(`/clan/${clanId}/settings`, () => showStickyError(t("deletion.mergeBlocked"), t("common.close")))} className="rounded bg-[#5865F2] px-3 py-2 font-semibold text-white hover:bg-[#4752c4]">
           {t("nav.signInDiscord")}
         </button>
       </div>
