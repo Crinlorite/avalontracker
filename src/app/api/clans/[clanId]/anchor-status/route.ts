@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
+import { anchorAuditDetails } from "@/lib/anchor-audit";
 
 // PATCH /api/clans/[clanId]/anchor-status
 //
@@ -54,6 +55,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     data.anchorNotes = trimmed && trimmed.length > 0 ? trimmed : null;
   }
 
+  const before = await prisma.clan.findUnique({ where: { id: clanId }, select: { anchorNotes: true } });
   const updated = await prisma.clan.update({
     where: { id: clanId },
     data,
@@ -65,10 +67,8 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     },
   });
 
-  await logAudit(clanId, session.user.id, "ANCHOR_STATUS_UPDATE", undefined, {
-    level: parsed.data.level,
-    notesLength: parsed.data.notes?.length ?? 0,
-  });
+  await logAudit(clanId, session.user.id, "ANCHOR_STATUS_UPDATE", undefined,
+    anchorAuditDetails(parsed.data.level, parsed.data.notes, before?.anchorNotes ?? null, updated.anchorNotes));
 
   return NextResponse.json(updated);
 }

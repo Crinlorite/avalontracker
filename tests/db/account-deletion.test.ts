@@ -78,6 +78,37 @@ describe("deleteAccount", () => {
     expect((await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } })).anchorNotes).toBe("parte de Bea");
   });
 
+  // El editor de la web manda el texto también cuando solo se cambia el nivel: la línea de quien cambia el color lleva
+  // la misma longitud que el parte que ya había. El parte sigue siendo de quien lo escribió.
+  it("si otra persona solo cambia el nivel del parte, sigue siendo de quien lo escribió y se vacía", async () => {
+    const s = await scenario(prisma);
+    await prisma.auditLog.create({ data: { clanId: s.guild.id, userId: s.bea.id, action: "ANCHOR_STATUS_UPDATE", details: { level: "SAFE", notesLength: 20 }, createdAt: new Date(Date.now() + 1000) } });
+    await erase(s.ana.id);
+    expect((await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } })).anchorNotes).toBeNull();
+  });
+
+  it("si quien se borra solo cambió el nivel de un parte ajeno, el parte no se toca", async () => {
+    const s = await scenario(prisma);
+    await prisma.clan.update({ where: { id: s.guild.id }, data: { anchorNotes: "parte de Bea" } });
+    await prisma.auditLog.createMany({ data: [
+      { clanId: s.guild.id, userId: s.bea.id, action: "ANCHOR_STATUS_UPDATE", details: { level: "SAFE", notesLength: 12 }, createdAt: new Date(Date.now() + 1000) },
+      { clanId: s.guild.id, userId: s.ana.id, action: "ANCHOR_STATUS_UPDATE", details: { level: "DANGER", notesLength: 12 }, createdAt: new Date(Date.now() + 2000) },
+    ] });
+    await erase(s.ana.id);
+    expect((await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } })).anchorNotes).toBe("parte de Bea");
+  });
+
+  it("con las líneas nuevas manda quién cambió el texto (notesChanged), no quién lo volvió a mandar", async () => {
+    const s = await scenario(prisma);
+    await prisma.clan.update({ where: { id: s.guild.id }, data: { anchorNotes: "parte de Bea" } });
+    await prisma.auditLog.createMany({ data: [
+      { clanId: s.guild.id, userId: s.bea.id, action: "ANCHOR_STATUS_UPDATE", details: { level: "SAFE", notesLength: 12, notesChanged: true }, createdAt: new Date(Date.now() + 1000) },
+      { clanId: s.guild.id, userId: s.ana.id, action: "ANCHOR_STATUS_UPDATE", details: { level: "DANGER", notesLength: 12, notesChanged: false }, createdAt: new Date(Date.now() + 2000) },
+    ] });
+    await erase(s.ana.id);
+    expect((await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } })).anchorNotes).toBe("parte de Bea");
+  });
+
   it("la auditoría pasa a «usuario eliminado» y sin details; la de Bea queda igual", async () => {
     const s = await scenario(prisma);
     await erase(s.ana.id);

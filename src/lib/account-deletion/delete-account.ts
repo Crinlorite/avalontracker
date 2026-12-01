@@ -5,6 +5,7 @@
 // ejecuta, a mano, scripts/account-deletions.ts (y la purga de invitados).
 import { Prisma } from "../../generated/prisma/client";
 import { ensureGhost } from "./ghost";
+import { anchorNotesAuthor } from "./anchor-author";
 
 export type DeletionSummary = {
   personalMaps: number;        // mapas personales borrados enteros
@@ -47,11 +48,6 @@ function detailString(details: Prisma.JsonValue | null, key: string): string | n
   if (!details || typeof details !== "object" || Array.isArray(details)) return null;
   const v = (details as Record<string, Prisma.JsonValue>)[key];
   return typeof v === "string" && v !== "" ? v : null;
-}
-function detailNumber(details: Prisma.JsonValue | null, key: string): number {
-  if (!details || typeof details !== "object" || Array.isArray(details)) return 0;
-  const v = (details as Record<string, Prisma.JsonValue>)[key];
-  return typeof v === "number" ? v : 0;
 }
 
 /** Solo lee: qué tocaría el borrado. Lo usan la simulación y el propio borrado. */
@@ -97,7 +93,7 @@ export async function planDeletion(db: Db, userId: string): Promise<DeletionPlan
     .filter((h) => h.statusSetById === userId || notesByHop.get(String(h.id))?.has(h.statusNote!))
     .map((h) => h.id);
 
-  // Partes del ancla: la última línea con texto del clan es suya.
+  // Partes del ancla: se vacía el que sigue siendo suyo (anchor-author.ts).
   const anchorCandidates = [...new Set(audit.filter((a) => a.action === "ANCHOR_STATUS_UPDATE").map((a) => a.clanId))];
   const anchorClanIds: string[] = [];
   for (const clanId of anchorCandidates) {
@@ -107,8 +103,7 @@ export async function planDeletion(db: Db, userId: string): Promise<DeletionPlan
       where: { clanId, action: "ANCHOR_STATUS_UPDATE" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { userId: true, details: true },
     });
-    const last = lines.find((l) => detailNumber(l.details, "notesLength") > 0);
-    if (last?.userId === userId) anchorClanIds.push(clanId);
+    if (anchorNotesAuthor(lines, clan.anchorNotes) === userId) anchorClanIds.push(clanId);
   }
 
   const shares = await db.mapShare.findMany({ where: { createdById: userId, ...outside }, select: { id: true, clanId: true } });
