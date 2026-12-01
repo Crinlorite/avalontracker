@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatMadridDate } from "@/lib/time";
 
@@ -17,7 +17,10 @@ export async function endDeadSession(withNotice: boolean): Promise<void> {
 // La sesión es de una cuenta borrada: se dice (si hubo borrado) y se cierra.
 export function AccountGone({ deletedAt }: { deletedAt: string | null }) {
   const { lang, t } = useLanguage();
-  useEffect(() => { void endDeadSession(deletedAt !== null); }, [deletedAt]);
+  // Se cierra cuando ha terminado la primera lectura de la sesión: Auth.js renueva la cookie en cada lectura, y una
+  // lectura que volviera después del cierre la resucitaría (pasa al volver a abrir la web tras el borrado).
+  const { status } = useSession();
+  useEffect(() => { if (status !== "loading") void endDeadSession(deletedAt !== null); }, [deletedAt, status]);
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center">

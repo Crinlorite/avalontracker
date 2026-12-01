@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const signOut = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock("next-auth/react", () => ({ signOut }));
+vi.mock("next-auth/react", () => ({ signOut, useSession: () => ({ status: "authenticated" }) }));
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: ReactNode }) => createElement("a", { href }, children) }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ lang: "es", t: (k: string, v?: Record<string, string>) => (v ? `${k}:${JSON.stringify(v)}` : k) }) }));
 
@@ -36,4 +36,13 @@ it("cierra la sesión: con mensaje, sin salir de la página; sin mensaje, de vue
 it("el componente cierra la sesión dentro de un efecto", () => {
   const src = readFileSync(join(__dirname, "../../src/components/account/AccountGone.tsx"), "utf8").replace(/\s+/g, " ");
   expect(src).toMatch(/useEffect\(\(\) => \{[^}]*endDeadSession\(deletedAt !== null\)/);
+});
+
+// Al volver a abrir la web tras el borrado, el SessionProvider lee la sesión a la vez que se cierra, y Auth.js renueva
+// la cookie en cada lectura: si esa lectura vuelve después del cierre, la cookie resucita (visto en un navegador de
+// verdad el 1-dic, Tarea 21). Se cierra cuando la primera lectura ha terminado.
+it("cierra la sesión cuando ya ha terminado la primera lectura de la sesión", () => {
+  const src = readFileSync(join(__dirname, "../../src/components/account/AccountGone.tsx"), "utf8").replace(/\s+/g, " ");
+  expect(src).toMatch(/const \{ status \} = useSession\(\)/);
+  expect(src).toMatch(/useEffect\(\(\) => \{ if \(status !== "loading"\) void endDeadSession\(deletedAt !== null\); \}, \[deletedAt, status\]\)/);
 });
