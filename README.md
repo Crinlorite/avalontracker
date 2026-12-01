@@ -226,7 +226,7 @@ npm test              # Vitest sobre libs puras
 | `npm run start:prod` | `server.js` (Next.js + timer) |
 | `npm run mock-bot` | Mock de Vigil Bot en :4000 |
 | `npm run seed:zones` | Seed Zone desde JSON |
-| `npx tsx scripts/delete-account.ts <id \| discordId \| usuario> [--apply]` | Borrar una cuenta a petición (`/legal/privacy#borrar-cuenta`). Sin `--apply` solo enseña qué borraría. Dentro del contenedor, con su `DATABASE_URL` |
+| `npx tsx scripts/account-deletions.ts list` · `show <id>` · `run <id> --confirm <id>` | Solicitudes de borrado de cuenta (`/legal/privacy#borrar-cuenta`): `list` enseña las pendientes, `show` simula y `run` borra y cierra la solicitud. También `cancel`, `create`, `email` y `done`. Dentro del contenedor, con su `DATABASE_URL`. La salida son identificadores, fechas y recuentos |
 
 ---
 
@@ -275,7 +275,7 @@ Todos los endpoints autenticados verifican rol del clan via `requireRole`. **No 
 
 ### API v1 (app móvil y enlaces) — sesión web o `Authorization: Bearer <token de dispositivo>`
 - `POST /api/v1/devices/link` (sesión) · `POST /api/v1/devices/claim` · `GET /api/v1/devices` · `DELETE /api/v1/devices/:id`
-- `POST /api/v1/guest` · `GET /api/v1/me` · `POST /api/v1/me/merge`
+- `POST /api/v1/guest` · `GET /api/v1/me` · `POST /api/v1/me/merge` · `POST|GET|DELETE /api/v1/me/deletion-request` · `GET /api/v1/deletion-status`
 - `GET|POST /api/v1/maps` · `GET /api/v1/maps/:id` · `GET|POST /api/v1/maps/:id/changes` (sincronización: el servidor manda)
 - `GET|POST /api/v1/maps/:id/shares` · `DELETE /api/v1/maps/:id/shares/:shareId` · `GET /api/v1/shares/:token` · `POST /api/v1/shares/:token/join`
 - `POST /api/v1/import` (código v1 de la app)
@@ -328,7 +328,7 @@ Datos del juego © Sandbox Interactive, vía `ao-data/ao-bin-dumps`; precios del
 - **Rate limits** en endpoints críticos (callback OAuth, POST/PATCH rutas, zones, etc).
 - **Headers de seguridad** (next.config.ts): X-Frame-Options DENY, X-Content-Type-Options nosniff, Permissions-Policy, CSP estricto.
 - **RBAC estricto per-clan** — los roles están scoped al clan donde se otorgan; cada clan es una unidad de privacidad estanca.
-- **Soft-delete con TTL** — borrar rutas no las hace desaparecer instantáneamente (2 días de gracia).
+- **Soft-delete con TTL** — borrar rutas no las hace desaparecer instantáneamente (7 días de gracia).
 - **Audit log per-clan** — ADMIN ve quién hizo qué en SU clan.
 
 ---

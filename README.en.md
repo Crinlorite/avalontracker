@@ -226,6 +226,7 @@ npm test              # Vitest over pure libs
 | `npm run start:prod` | `server.js` (Next.js + timer) |
 | `npm run mock-bot` | Vigil Bot mock on :4000 |
 | `npm run seed:zones` | Seed Zone from JSON |
+| `npx tsx scripts/account-deletions.ts list` · `show <id>` · `run <id> --confirm <id>` | Account deletion requests (`/legal/privacy#borrar-cuenta`): `list` shows the pending ones, `show` simulates and `run` deletes and closes the request. Also `cancel`, `create`, `email` and `done`. Inside the container, with its `DATABASE_URL`. The output is identifiers, dates and counts |
 
 ---
 
@@ -274,7 +275,7 @@ Every authenticated endpoint validates the clan role through `requireRole`. **Th
 
 ### API v1 (mobile app and links) — web session or `Authorization: Bearer <device token>`
 - `POST /api/v1/devices/link` (session) · `POST /api/v1/devices/claim` · `GET /api/v1/devices` · `DELETE /api/v1/devices/:id`
-- `POST /api/v1/guest` · `GET /api/v1/me` · `POST /api/v1/me/merge`
+- `POST /api/v1/guest` · `GET /api/v1/me` · `POST /api/v1/me/merge` · `POST|GET|DELETE /api/v1/me/deletion-request` · `GET /api/v1/deletion-status`
 - `GET|POST /api/v1/maps` · `GET /api/v1/maps/:id` · `GET|POST /api/v1/maps/:id/changes` (sync: the server wins)
 - `GET|POST /api/v1/maps/:id/shares` · `DELETE /api/v1/maps/:id/shares/:shareId` · `GET /api/v1/shares/:token` · `POST /api/v1/shares/:token/join`
 - `POST /api/v1/import` (app share code, format v1)
@@ -327,7 +328,7 @@ Game data © Sandbox Interactive via `ao-data/ao-bin-dumps`; prices from the Alb
 - **Rate limits** on critical endpoints (OAuth callback, route POST/PATCH, zones, etc.).
 - **Security headers** (next.config.ts): X-Frame-Options DENY, X-Content-Type-Options nosniff, Permissions-Policy, strict CSP.
 - **Strict per-clan RBAC** — roles are scoped to the clan where they are granted; each clan is a self-contained privacy unit.
-- **Soft-delete with TTL** — deleting routes does not blow them away instantly (2-day grace period).
+- **Soft-delete with TTL** — deleting routes does not blow them away instantly (7-day grace period).
 - **Per-clan audit log** — ADMINs see who did what in THEIR clan.
 
 ---

@@ -46,6 +46,7 @@ COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/src/generated ./src/generated
 COPY --from=builder /app/src/data ./src/data
+COPY --from=builder /app/src/lib/account-deletion ./src/lib/account-deletion
 COPY --from=builder /app/node_modules ./node_modules
 
 EXPOSE 3000
