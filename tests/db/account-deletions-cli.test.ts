@@ -47,7 +47,7 @@ describe("account-deletions", () => {
     const s = await scenario(prisma); const r = await pending(s.ana.id);
     const { code, out } = await run("show", r.id);
     expect(code).toBe(0);
-    // De quién es, sin datos de la persona (decidido el 1-dic: no llegan a la sesión que la ejecuta).
+    // De quién es, sin datos de la persona: esta salida la ve quien lo lanza.
     expect(out).toContain("cuenta de Discord"); expect(out).not.toContain(s.ana.discordUsername);
     expect(out).toContain("correo real: sí"); expect(out).toContain("a la papelera: 2"); expect(out).toContain(s.guild.id);
     expect(out).toContain(`run ${r.id} --confirm ${r.id}`);
@@ -66,8 +66,8 @@ describe("account-deletions", () => {
     const s = await scenario(prisma); const r = await pending(s.ana.id);
     const { code, out } = await run("run", r.id, "--confirm", r.id);
     expect(code).toBe(0); expect(out).toContain("DONE"); expect(out).toContain("a la papelera: 2");
-    // Lo que ve la sesión (antes de la marca): de quién era sin datos de la persona. Lo de después, el lanzador lo
-    // guarda en un fichero que solo lee root (decidido el 1-dic).
+    // Lo que se ve (antes de la marca): de quién era, sin datos de la persona. Lo de después se guarda aparte, en un
+    // fichero que solo lee root.
     const [visible, mail] = out.split("@@CORREO@@\n");
     expect(visible).toContain("era de: cuenta de Discord");
     for (const secret of ["ana visible", s.guild.name, "ruta de Ana", s.ana.email, s.ana.discordUsername]) expect(visible).not.toContain(secret);

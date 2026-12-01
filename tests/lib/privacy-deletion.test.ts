@@ -48,7 +48,7 @@ describe("política: borrar tu cuenta", () => {
     expect(flat(src)).not.toMatch(/90 días|90 days/);
   });
 
-  it("«Cesión a terceros» nombra Google Drive, donde van las copias cifradas (aprobado el 1-dic)", () => {
+  it("«Cesión a terceros» nombra Google Drive, donde van las copias cifradas", () => {
     const flat = (t: string) => t.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
     expect(flat(es)).toContain("Google Drive — guarda las copias de seguridad de la base de datos, cifradas antes de salir de nuestras máquinas; la clave solo la tenemos nosotros.");
     expect(flat(en)).toContain("Google Drive — stores the database backups, encrypted before they leave our machines; only we hold the key.");

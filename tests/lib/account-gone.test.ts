@@ -40,7 +40,7 @@ it("el componente cierra la sesión dentro de un efecto", () => {
 
 // Al volver a abrir la web tras el borrado, el SessionProvider lee la sesión a la vez que se cierra, y Auth.js renueva
 // la cookie en cada lectura: si esa lectura vuelve después del cierre, la cookie resucita (visto en un navegador de
-// verdad el 1-dic, Tarea 21). Se cierra cuando la primera lectura ha terminado.
+// verdad, Tarea 21). Se cierra cuando la primera lectura ha terminado.
 it("cierra la sesión cuando ya ha terminado la primera lectura de la sesión", () => {
   const src = readFileSync(join(__dirname, "../../src/components/account/AccountGone.tsx"), "utf8").replace(/\s+/g, " ");
   expect(src).toMatch(/const \{ status \} = useSession\(\)/);

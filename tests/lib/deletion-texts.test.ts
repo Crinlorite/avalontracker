@@ -24,7 +24,7 @@ describe("textos del borrado de cuenta", () => {
     expect(es["deletion.confirm"]).toBe("Solicitar el borrado");
     expect(es["deletion.sent"]).toBe("Solicitud enviada.");
     expect(es["deletion.sendError"]).toBe("No se ha podido enviar. Inténtalo de nuevo con conexión.");
-    expect(es["deletion.tooMany"]).toBe("Hoy ya no se pueden enviar más solicitudes. Inténtalo de nuevo mañana."); // aprobado el 1-dic
+    expect(es["deletion.tooMany"]).toBe("Hoy ya no se pueden enviar más solicitudes. Inténtalo de nuevo mañana.");
     expect(translations.en["deletion.tooMany"]).toBe("No more requests can be sent today. Try again tomorrow.");
     expect(es["deletion.cancel"]).toBe("Anular la solicitud");
     expect(es["deletion.cancelled"]).toBe("Solicitud anulada. Tu cuenta sigue como estaba.");

@@ -176,7 +176,7 @@ describe("pedir el borrado", () => {
     expect((await post(d.token, "203.0.113.7")).status).toBe(201);                      // desde otra red (IPv4), sí
   });
 
-  // Revisión de seguridad del 1-dic: el tope por red se gastaba DESPUÉS de crear, y varias peticiones a la vez pasaban
+  // El tope por red se gastaba DESPUÉS de crear, y varias peticiones a la vez pasaban
   // todas la consulta. Ahora se gasta antes y se devuelve si no se crea nada.
   it("invitados: varias peticiones a la vez desde una red no se saltan el tope de 3", async () => {
     const gs = await Promise.all(Array.from({ length: 6 }, () => guestUser()));
@@ -184,7 +184,7 @@ describe("pedir el borrado", () => {
     expect(res.map((r) => r.status).sort()).toEqual([201, 201, 201, 429, 429, 429]);
   });
 
-  // Decidido el 1-dic: como mucho 20 solicitudes de invitado al día entre todas las redes, contadas en la tabla.
+  // Como mucho 20 solicitudes de invitado al día entre todas las redes, contadas en la tabla.
   it("invitados, todos juntos: como mucho 20 al día; a las cuentas de Discord no les afecta y quien se queda fuera no gasta el tope de su red", async () => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const already = await prisma.accountDeletionRequest.count({ where: { isGuest: true, requestedAt: { gt: since } } });
@@ -206,7 +206,7 @@ describe("pedir el borrado", () => {
     for (const g of out) expect((await guestPost(g.token, "198.51.100.77")).status).toBe(201);
   });
 
-  // Revisión de seguridad del 1-dic: con la página abierta de antes del borrado, «Anular» daba 404 y la web decía
+  // Con la página abierta de antes del borrado, «Anular» daba 404 y la web decía
   // «Solicitud anulada. Tu cuenta sigue como estaba.». Con la cuenta borrada, anular es 401, como pedir y consultar.
   it("anular con una sesión cuya cuenta ya no existe → 401, no 404", async () => {
     const gone = await user(); await prisma.user.delete({ where: { id: gone.id } });

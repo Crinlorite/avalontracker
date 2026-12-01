@@ -10,7 +10,7 @@ export type DeletionVia = "app" | "web" | "email" | "restore";
 export const REQUEST_ID_RE = /^c[a-z0-9]{20,30}$/;
 
 // Cuánto se guardan la cuenta, el dispositivo y las huellas de una solicitud
-// cerrada: 7 meses (212 días, decidido el 1-dic). Tiene que durar más que la
+// cerrada: 7 meses (212 días). Tiene que durar más que la
 // copia de seguridad más vieja, para poder repetir un borrado tras restaurarla.
 export const RECORD_KEEP_DAYS = 212;
 export const RECORD_KEEP_MS = RECORD_KEEP_DAYS * 24 * 60 * 60 * 1000;

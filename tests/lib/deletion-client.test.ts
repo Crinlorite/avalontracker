@@ -27,7 +27,7 @@ it("un error del servidor o de red es un fallo; el 429 se distingue", async () =
   expect(await cancelDeletionRequest(vi.fn(async () => { throw new Error("sin red"); }))).toBe("error");
 });
 
-// Revisión de seguridad del 1-dic: con la cuenta ya borrada, anular no puede decir «Tu cuenta sigue como estaba».
+// Con la cuenta ya borrada, anular no puede decir «Tu cuenta sigue como estaba».
 it("anular con la cuenta ya borrada (401) no es «anulada»: es «borrada», y el aviso no saca ningún mensaje", async () => {
   expect(await cancelDeletionRequest(vi.fn(async () => new Response("{}", { status: 401 })))).toBe("gone");
   const src = readFileSync(join(__dirname, "../../src/components/account/DeletionBanner.tsx"), "utf8").replace(/\s+/g, " ");

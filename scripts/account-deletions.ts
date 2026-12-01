@@ -51,7 +51,7 @@ async function ownerOf(prisma: PrismaClient, r: AccountDeletionRequest): Promise
   return { exists: true, isGuest: u.isGuest, email: u.email };
 }
 // De quién es: el «sí» se da delante de esto. Nunca texto libre del usuario.
-// Sin datos de la persona: lo que imprime este script lo ve la sesión que lo lanza (decidido el 1-dic).
+// Sin datos de la persona: lo que imprime este script lo ve quien lo lanza.
 const who = (o: Owner) => (o.isGuest ? "invitado" : "cuenta de Discord");
 // Lo que va detrás de esta línea (la dirección y las plantillas de correo) no se enseña: el lanzador lo guarda en un
 // fichero que solo lee root y que se borra solo.
@@ -131,7 +131,7 @@ async function show(prisma: PrismaClient, io: Io, id: string) {
     io.out(`AVISO: el clan ${clanId} se queda sin ADMIN permanente (otros ADMIN conocidos: ${admins} · roles de Discord con ADMIN: ${roles})`);
   }
   if (r.via === "email") {
-    io.out(`AVISO: solicitud por correo: no ejecutar hasta que pasen 7 días desde el acuse (su fecha está en acuses.txt), aunque pase del plazo; antes, solo si el dueño responde que fue él citando el código ${code(r.id)} y su respuesta pasa la comprobación de cabeceras; si responde que no fue él, cancel ${r.id} ese mismo día (email ${r.id})`);
+    io.out(`AVISO: solicitud por correo: no ejecutar hasta que pasen 7 días desde el acuse (la fecha del acuse), aunque pase del plazo; antes, solo si el dueño responde que fue él citando el código ${code(r.id)} y su respuesta pasa la comprobación de cabeceras; si responde que no fue él, cancel ${r.id} ese mismo día (email ${r.id})`);
   }
   io.out(`Para borrar: run ${r.id} --confirm ${r.id}`);
 }

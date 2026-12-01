@@ -1,5 +1,4 @@
-// Errores del borrado de cuenta: se quedan hasta que se cierran (lista de calidad de apps, C14: ningún aviso se
-// cierra solo por tiempo). Lo que sale bien no lo necesita: queda a la vista en el aviso fijo.
+// Errores del borrado de cuenta: se quedan hasta que se cierran (ningún aviso se cierra solo por tiempo). Lo que sale bien no lo necesita: queda a la vista en el aviso fijo.
 import { it, expect, vi, beforeEach } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

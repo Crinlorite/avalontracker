@@ -1,4 +1,4 @@
-// Altas de invitado: 5 por hora y red, con IPv6 agrupada por /64 (revisión de seguridad del 1-dic: por dirección
+// Altas de invitado: 5 por hora y red, con IPv6 agrupada por /64 (por dirección
 // exacta, un solo /64 daba invitados sin límite, y con ellos solicitudes de borrado sin límite).
 import { it, expect, beforeAll, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
