@@ -111,6 +111,9 @@ export async function DELETE(req: Request) {
   try {
     const c = await caller(req, true);
     if ("res" in c) return c.res;
+    // Con la cuenta ya borrada no hay nada que anular: 401, como al pedir y al consultar (un 404 se leería como «anulada»).
+    const exists = await prisma.user.findUnique({ where: { id: c.me.userId }, select: { id: true } });
+    if (!exists) return apiError("UNAUTHORIZED", 401, "Sesión inválida");
     if (await cancelPendingRequest(prisma, c.me.userId)) return new NextResponse(null, { status: 204 });
     return apiError("NOT_FOUND", 404, "No hay ninguna solicitud pendiente");
   } catch (err) {

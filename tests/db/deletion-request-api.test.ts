@@ -206,6 +206,16 @@ describe("pedir el borrado", () => {
     for (const g of out) expect((await guestPost(g.token, "198.51.100.77")).status).toBe(201);
   });
 
+  // Revisión de seguridad del 1-dic: con la página abierta de antes del borrado, «Anular» daba 404 y la web decía
+  // «Solicitud anulada. Tu cuenta sigue como estaba.». Con la cuenta borrada, anular es 401, como pedir y consultar.
+  it("anular con una sesión cuya cuenta ya no existe → 401, no 404", async () => {
+    const gone = await user(); await prisma.user.delete({ where: { id: gone.id } });
+    session.current = { user: { id: gone.id } };
+    try {
+      expect((await route.DELETE(req({ method: "DELETE", headers: web }))).status).toBe(401);
+    } finally { session.current = null; }
+  });
+
   it("/api/v1/me da el usuario de Discord (null para un invitado)", async () => {
     const { GET: me } = await import("@/app/api/v1/me/route");
     const u = await user(); const t = await dt.createDeviceToken(u.id, "A");

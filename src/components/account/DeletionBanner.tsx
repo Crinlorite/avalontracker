@@ -14,12 +14,11 @@ type Pending = Extract<DeletionInfo, { status: "pending" }>;
 export function DeletionNotice({ info, onChanged }: { info: Pending; onChanged: () => void }) {
   const { lang, t } = useLanguage();
   const cancel = async () => {
-    if (await cancelDeletionRequest()) {
-      toast.success(t("deletion.cancelled"));
-      onChanged();
-    } else {
-      showStickyError(t("deletion.sendError"), t("common.close"));
-    }
+    const r = await cancelDeletionRequest();
+    if (r === "cancelled") { toast.success(t("deletion.cancelled")); onChanged(); }
+    // La cuenta ya se borró: sin mensaje; al volver a pedir el aviso recibe el 401 y la página pasa a «cuenta borrada».
+    else if (r === "gone") onChanged();
+    else showStickyError(t("deletion.sendError"), t("common.close"));
   };
   return (
     <div role="alert" className="rounded-xl border border-red-900/50 bg-red-950/30 p-4 text-sm text-red-200">

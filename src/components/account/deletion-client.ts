@@ -17,12 +17,13 @@ export async function submitDeletionRequest(fetchFn: FetchFn = fetch): Promise<"
   }
 }
 
-/** true con 204, o con 404 (ya no había nada que anular). */
-export async function cancelDeletionRequest(fetchFn: FetchFn = fetch): Promise<boolean> {
+/** «cancelled» con 204, o con 404 (ya no había nada que anular); «gone» con 401 (la cuenta ya se borró); «error» con lo demás o sin red. */
+export async function cancelDeletionRequest(fetchFn: FetchFn = fetch): Promise<"cancelled" | "gone" | "error"> {
   try {
     const res = await fetchFn(DELETION_URL, { method: "DELETE", headers: { "Content-Type": "application/json" } });
-    return res.status === 204 || res.status === 404;
+    if (res.status === 204 || res.status === 404) return "cancelled";
+    return res.status === 401 ? "gone" : "error";
   } catch {
-    return false;
+    return "error";
   }
 }
