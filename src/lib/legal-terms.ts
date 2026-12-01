@@ -58,7 +58,7 @@ export function splitLinks(text: string): LinkPart[] {
 }
 
 const ES = `TÉRMINOS DEL SERVICIO
-Vigentes desde: 16/11/2026
+Vigentes desde: 16/12/2026
 Estos términos son el acuerdo entre tú y el titular de Avalon Tracker. Valen para la web https://avalontracker.app y para las apps de Avalon Tracker para Android e iOS.
 
 1. Quién presta el servicio
@@ -180,7 +180,7 @@ avalon@crintech.pro es el punto de contacto único de Avalon Tracker, tanto para
 `;
 
 const EN = `TERMS OF SERVICE
-Effective from: 2026-11-16
+Effective from: 2026-12-16
 These terms are the agreement between you and the owner of Avalon Tracker. They cover the website https://avalontracker.app and the Avalon Tracker apps for Android and iOS.
 
 1. Who provides the service
@@ -306,7 +306,7 @@ export const TERMS = { es: ES, en: EN } as const;
 // Aviso visible de unos Términos nuevos (apartado 17: los cambios importantes se
 // anuncian en la web al menos 15 días antes). `effective` es el día en que rigen
 // (AAAA-MM-DD, el mismo de «Vigentes desde»); null sin aviso.
-export const TERMS_NOTICE: { effective: string } | null = null;
+export const TERMS_NOTICE: { effective: string } | null = { effective: "2026-12-16" };
 
 /** ¿Se enseña el aviso? Hasta el día en que rigen (hora de Madrid); después, no. */
 export function termsNoticeVisible(n: { effective: string } | null, now: Date): boolean {

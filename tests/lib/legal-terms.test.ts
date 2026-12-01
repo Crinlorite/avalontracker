@@ -21,7 +21,7 @@ describe("términos del servicio", () => {
     });
 
     it(`${lang}: lleva fecha de vigencia`, () => {
-      expect(doc.effective).toMatch(/16\/11\/2026|2026-11-16/);
+      expect(doc.effective).toMatch(/16\/12\/2026|2026-12-16/);
     });
   }
 
