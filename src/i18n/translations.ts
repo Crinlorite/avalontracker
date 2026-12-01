@@ -267,6 +267,21 @@ const en: Dict = {
   "profile.displayNamePlaceholderEmpty": "No custom name",
   "profile.saveError": "Could not save",
   "deletion.mergeBlocked": "Your guest account has a deletion request pending. Cancel it before signing in with Discord if you want to keep your maps.",
+  "deletion.sectionTitle": "Delete your account",
+  "deletion.button": "Request deletion of my account",
+  "deletion.title": "Delete your Avalon Tracker account?",
+  "deletion.body.discord": "Account: @{user}. We will delete from the server your account, your personal maps in full (also for anyone who uses them with you), the routes you added to other people's maps and your linked phones. In clan maps, whatever remains stays without your name. This cannot be undone. We do it by hand within 14 days at most; until then the account keeps working and you can cancel the request. Routes saved on your phones stay on them.",
+  "deletion.body.guest": "Guest account of this browser. We will delete from the server your account, your personal maps in full (also for anyone who uses them with you), the routes you added to other people's maps and your linked phones. This cannot be undone. We do it by hand within 14 days at most; until then the account keeps working and you can cancel the request. Routes saved on your phones stay on them.",
+  "deletion.learnMore": "What is deleted and what is not",
+  "deletion.confirm": "Request deletion",
+  "deletion.sent": "Request sent.",
+  "deletion.sendError": "Could not send it. Try again when you are connected.",
+  "deletion.tooMany": "No more requests can be sent today. Try again tomorrow.",
+  "deletion.pending": "Deletion of your account requested on {requested}. It will be done by {deadline} at the latest. Was it not you? Cancel it and check your devices.",
+  "deletion.cancel": "Cancel the request",
+  "deletion.cancelled": "Request cancelled. Your account is as it was.",
+  "deletion.done": "Your Avalon Tracker account was deleted on {date}. If you sign in again, you will start with a new, empty account.",
+  "deletion.goHome": "Go to the home page",
 };
 
 // — Español (referencia base) —
@@ -499,6 +514,21 @@ const es: Dict = {
   "profile.displayNamePlaceholderEmpty": "Sin nombre custom",
   "profile.saveError": "Error al guardar",
   "deletion.mergeBlocked": "Tu cuenta de invitado tiene una solicitud de borrado pendiente. Anúlala antes de entrar con Discord si quieres conservar tus mapas.",
+  "deletion.sectionTitle": "Borrar tu cuenta",
+  "deletion.button": "Solicitar el borrado de mi cuenta",
+  "deletion.title": "¿Borrar tu cuenta de Avalon Tracker?",
+  "deletion.body.discord": "Cuenta: @{user}. Borraremos del servidor tu cuenta, tus mapas personales enteros (también para quien los use contigo), las rutas que añadiste a mapas de otros y tus móviles vinculados. En los mapas de clan, lo que quede se queda sin tu nombre. No se puede deshacer. Lo hacemos a mano en 14 días como máximo; hasta entonces la cuenta sigue funcionando y puedes anular la solicitud. Las rutas guardadas en tus móviles se quedan en ellos.",
+  "deletion.body.guest": "Cuenta de invitado de este navegador. Borraremos del servidor tu cuenta, tus mapas personales enteros (también para quien los use contigo), las rutas que añadiste a mapas de otros y tus móviles vinculados. No se puede deshacer. Lo hacemos a mano en 14 días como máximo; hasta entonces la cuenta sigue funcionando y puedes anular la solicitud. Las rutas guardadas en tus móviles se quedan en ellos.",
+  "deletion.learnMore": "Qué se borra y qué no",
+  "deletion.confirm": "Solicitar el borrado",
+  "deletion.sent": "Solicitud enviada.",
+  "deletion.sendError": "No se ha podido enviar. Inténtalo de nuevo con conexión.",
+  "deletion.tooMany": "Hoy ya no se pueden enviar más solicitudes. Inténtalo de nuevo mañana.",
+  "deletion.pending": "Borrado de tu cuenta solicitado el {requested}. Se hará como muy tarde el {deadline}. ¿No lo pediste tú? Anúlalo y revisa tus dispositivos.",
+  "deletion.cancel": "Anular la solicitud",
+  "deletion.cancelled": "Solicitud anulada. Tu cuenta sigue como estaba.",
+  "deletion.done": "Tu cuenta de Avalon Tracker se borró el {date}. Si vuelves a entrar, empezarás con una cuenta nueva y vacía.",
+  "deletion.goHome": "Ir al inicio",
 };
 
 // — Alemán —

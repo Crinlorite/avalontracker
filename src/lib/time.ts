@@ -24,3 +24,13 @@ export function secondsLeft(expiresAt: Date | string): number {
   const target = typeof expiresAt === "string" ? new Date(expiresAt) : expiresAt;
   return Math.max(0, Math.floor((target.getTime() - Date.now()) / 1000));
 }
+
+// Fecha (día, mes y año) de un instante en hora de Madrid, para los plazos del
+// borrado de cuenta: dd/mm/aaaa en español y aaaa-mm-dd en cualquier otro
+// idioma (no se puede leer al revés), igual que en la app. Si `iso` no es una
+// fecha, lo devuelve tal cual.
+export function formatMadridDate(iso: string, lang: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(lang === "es" ? "es-ES" : "en-CA", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric" });
+}
