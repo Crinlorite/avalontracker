@@ -27,7 +27,7 @@ const subscribe = (cb: () => void) => { window.addEventListener("storage", cb); 
 export function TermsNoticeView({ lang, effective, onClose, withSidebar = false }: { lang: string; effective: string; onClose: () => void; withSidebar?: boolean }) {
   const date = formatMadridDate(madridNoon(effective)?.toISOString() ?? effective, lang);
   return (
-    <div role="status" className={`flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-900/50 bg-amber-950/40 px-4 py-2 text-sm text-amber-100${withSidebar ? " md:pl-64" : ""}`}>
+    <div role="status" className={`flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-900/50 bg-amber-950/40 px-4 py-2 text-sm text-amber-100${withSidebar ? " md:pl-[17rem]" : ""}`}>
       <span>{translate(lang, "terms.notice", { date })}</span>
       <Link href="/legal/terms" className="font-semibold underline underline-offset-2 hover:text-white">{translate(lang, "terms.noticeLink")}</Link>
       <button type="button" onClick={onClose} aria-label={translate(lang, "common.close")} className="rounded px-2 py-0.5 text-amber-200 hover:bg-amber-900/40">

@@ -50,8 +50,8 @@ it("en las páginas con menú lateral la franja deja su hueco a la izquierda", (
   for (const p of ["/dashboard", "/profile", "/clan/abc", "/clan/abc/settings"]) expect(hasSidebar(p), p).toBe(true);
   for (const p of ["/", "/map", "/legal/terms", "/zones", "/clanes", "/dashboards", null]) expect(hasSidebar(p), String(p)).toBe(false);
   const withSidebar = renderToStaticMarkup(createElement(TermsNoticeView, { lang: "es", effective: "2026-12-16", onClose: () => {}, withSidebar: true }));
-  expect(withSidebar).toContain("md:pl-64");
-  expect(renderToStaticMarkup(createElement(TermsNoticeView, { lang: "es", effective: "2026-12-16", onClose: () => {} }))).not.toContain("md:pl-64");
+  expect(withSidebar).toContain("md:pl-[17rem]"); // los 256 px del menú y los 16 de siempre
+  expect(renderToStaticMarkup(createElement(TermsNoticeView, { lang: "es", effective: "2026-12-16", onClose: () => {} }))).not.toContain("md:pl-[17rem]");
   const src = readFileSync(join(__dirname, "../../src/components/legal/TermsNotice.tsx"), "utf8").replace(/\s+/g, " ");
   expect(src).toContain("withSidebar={hasSidebar(pathname)}");
 });
