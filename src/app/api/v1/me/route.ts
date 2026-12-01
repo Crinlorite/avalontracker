@@ -10,5 +10,10 @@ export async function GET(req: Request) {
   if (rl) return rl;
   const u = await prisma.user.findUnique({ where: { id: me.userId }, select: { id: true, isGuest: true, displayName: true, globalNickname: true, discordUsername: true } });
   if (!u) return apiError("UNAUTHORIZED", 401, "Sesión inválida");
-  return NextResponse.json({ id: u.id, isGuest: u.isGuest, name: u.isGuest ? null : (u.displayName ?? u.globalNickname ?? u.discordUsername) });
+  return NextResponse.json({
+    id: u.id,
+    isGuest: u.isGuest,
+    name: u.isGuest ? null : (u.displayName ?? u.globalNickname ?? u.discordUsername),
+    discordUsername: u.isGuest ? null : u.discordUsername,
+  });
 }

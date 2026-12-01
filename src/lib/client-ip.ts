@@ -15,6 +15,19 @@ export function clientIp(req: { headers: Pick<Headers, "get"> }): string {
   return peer || "unknown";
 }
 
+// La «red» de una dirección, para los límites por red: una IPv4 (también
+// ::ffff:a.b.c.d) es ella misma; una IPv6, su /64 (sus cuatro primeros grupos
+// en minúsculas y sin ceros a la izquierda, seguidos de «::/64»), porque una
+// sola conexión doméstica recibe un /64 entero. Lo demás, tal cual.
+export function ipGroup(ip: string): string {
+  const v4 = ip.replace(/^::ffff:/i, "");
+  if (parseV4(v4) !== null) return v4;
+  const v6 = parseV6(ip);
+  if (v6 === null) return ip;
+  const groups = Array.from({ length: 4 }, (_, i) => ((v6 >> BigInt(112 - 16 * i)) & BigInt(0xffff)).toString(16));
+  return `${groups.join(":")}::/64`;
+}
+
 // https://www.cloudflare.com/ips-v4 y /ips-v6 (consultadas el 31-oct-2026).
 const CLOUDFLARE_V4 = [
   "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",

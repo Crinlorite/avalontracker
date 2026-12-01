@@ -12,6 +12,8 @@ export type ApiErrorCode =
   | "STALE_DEPENDENCY"
   | "RATE_LIMITED"
   | "NOT_FOUND"
+  | "FORBIDDEN"
+  | "DELETION_PENDING"
   | "INTERNAL";
 
 export type ApiErrorBody = {

@@ -1,6 +1,6 @@
 // IP del cliente tras Cloudflare → Traefik (revisión final fase 2, importante 3).
 import { describe, it, expect } from "vitest";
-import { clientIp } from "@/lib/client-ip";
+import { clientIp, ipGroup } from "@/lib/client-ip";
 
 const req = (h: Record<string, string>) => new Request("http://t/x", { headers: h });
 
@@ -34,5 +34,18 @@ describe("clientIp", () => {
   });
   it("sin cabeceras → unknown", () => {
     expect(clientIp(req({}))).toBe("unknown");
+  });
+});
+
+describe("ipGroup", () => {
+  it("una IPv4 es su propia red; una IPv6 se agrupa por /64", () => {
+    expect(ipGroup("203.0.113.7")).toBe("203.0.113.7");
+    expect(ipGroup("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(ipGroup("2a01:db8:1:2::1")).toBe("2a01:db8:1:2::/64");
+    expect(ipGroup("2A01:0DB8:0001:0002:ffff:ffff:ffff:ffff")).toBe("2a01:db8:1:2::/64");
+    expect(ipGroup("2a01:db8:1:3::1")).toBe("2a01:db8:1:3::/64");
+    expect(ipGroup("2a01:db8::1")).toBe("2a01:db8:0:0::/64");
+    expect(ipGroup("unknown")).toBe("unknown");
+    expect(ipGroup("")).toBe("");
   });
 });
