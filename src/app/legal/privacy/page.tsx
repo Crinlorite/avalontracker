@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-const UPDATED_ISO = "2026-09-27";
+const UPDATED_ISO = "2026-12-01";
 
 export default function PrivacyPolicyPage() {
   const { lang } = useLanguage();
@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Privacidad" updated="Actualizado: 27/09/2026">
+    <LegalPage title="Política de Privacidad" updated="Actualizado: 01/12/2026">
       <h2>👤 Responsable del tratamiento</h2>
       <p>
         Avalon Tracker es un proyecto operado por <strong>Crintech Studios</strong>. Para consultas
@@ -117,6 +117,10 @@ function Spanish() {
         <li>
           <strong>Cloudflare</strong> — DNS y CDN.
         </li>
+        <li>
+          <strong>Google Drive</strong> — guarda las copias de seguridad de la base de datos, cifradas
+          antes de salir de nuestras máquinas; la clave solo la tenemos nosotros.
+        </li>
       </ul>
       <p>
         <strong>No cedemos datos a anunciantes, brokers, ni terceros ajenos al funcionamiento del
@@ -126,13 +130,12 @@ function Spanish() {
       <h2>⏳ Retención</h2>
       <ul>
         <li>
-          <strong>Cuenta de usuario</strong>: mientras exista. Si cierras sesión Discord
-          permanentemente o borras tu cuenta Discord, tu registro en Avalon Tracker queda huérfano —
-          puedes pedir borrado escribiendo a <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
+          <strong>Cuenta de usuario</strong>: mientras exista. Puedes pedir su borrado cuando quieras
+          (ver «Borrar tu cuenta»).
         </li>
         <li>
           <strong>Cuenta de invitado</strong>: se borra, con sus mapas y rutas, tras 30 días sin
-          actividad (o antes, si entras con Discord y se fusiona con tu cuenta).
+          actividad (o antes, si entras con Discord y se fusiona con tu cuenta, o si pides su borrado).
         </li>
         <li>
           <strong>Dispositivos vinculados</strong>: mientras no los revoques o desvincules el móvil;
@@ -144,6 +147,15 @@ function Spanish() {
         <li>
           <strong>Audit log</strong>: mientras el clan exista. Al borrarse un clan se eliminan
           también sus logs (cascade delete).
+        </li>
+        <li>
+          <strong>Solicitudes de borrado</strong>: guardamos la fecha de la solicitud y su resultado. El
+          identificador interno de la cuenta y las huellas de sus dispositivos se conservan 7 meses
+          después de cerrarla, para poder confirmarte el borrado y volver a aplicarlo si hubiera que
+          restaurar una copia de seguridad; después solo quedan fechas y recuentos.
+        </li>
+        <li>
+          <strong>Copias de seguridad de la base de datos</strong>: como máximo 7 meses.
         </li>
       </ul>
 
@@ -182,31 +194,62 @@ function Spanish() {
       </p>
 
       <h2 id="borrar-cuenta" className="scroll-mt-36 md:scroll-mt-20">🗑️ Borrar tu cuenta</h2>
-      <p>Puedes pedir que borremos tu cuenta de Avalon Tracker (web y app móvil) y sus datos:</p>
+      <p>
+        Puedes pedir que borremos tu cuenta de Avalon Tracker (web y app móvil) y sus datos, también si
+        es una cuenta de invitado:
+      </p>
       <ol>
+        <li>En la app: Ajustes → Cuenta y sincronización → «Solicitar el borrado de mi cuenta».</li>
+        <li>En la web: Perfil → «Solicitar el borrado de mi cuenta».</li>
         <li>
-          Escribe a{" "}
-          <a href="mailto:avalon@crintech.pro?subject=Borrar%20mi%20cuenta">avalon@crintech.pro</a> con
-          el asunto «Borrar mi cuenta».
+          Por correo, si ya no puedes entrar: escribe a{" "}
+          <a href="mailto:avalon@crintech.pro?subject=Borrar%20mi%20cuenta">avalon@crintech.pro</a>{" "}
+          desde la dirección de correo de tu cuenta de Discord, con el asunto «Borrar mi cuenta» y tu
+          usuario de Discord. Solo atendemos las peticiones que llegan desde el correo de la cuenta. Al
+          recibirla, te escribimos a esa misma dirección con la fecha límite y un código, por si no la
+          hubieras pedido tú: así nadie puede borrar la cuenta de otra persona. Si fuiste tú y quieres
+          que lo hagamos antes, responde con ese código.
         </li>
-        <li>Indica tu usuario de Discord, el que ves en la web o en la app.</li>
-        <li>La borramos y te lo confirmamos en un plazo máximo de 30 días.</li>
       </ol>
       <p>
-        Si usas la app como <strong>invitado</strong> no hace falta escribir: en Ajustes → Cuenta y
-        sincronización, pulsa «Desvincular este dispositivo». La cuenta de invitado se borra sola, con
-        sus mapas y rutas, a los 30 días de su último uso.
+        Pedirlo no borra nada en el momento. Lo hacemos a mano, en <strong>14 días como máximo</strong>{" "}
+        desde la solicitud. Hasta entonces la cuenta sigue funcionando, verás un aviso con la fecha
+        límite y puedes anular la solicitud desde la app o desde la web. Cuando esté borrada, la app y
+        la web te lo confirman al volver a abrirlas; si tu cuenta tiene un correo real, también te
+        escribimos.
       </p>
       <p>
         <strong>Qué se borra</strong>: tu cuenta (ID, usuario, avatar y email de Discord, nombre
-        visible), los dispositivos vinculados, tu pertenencia a mapas de clan y tus mapas personales
-        enteros, con sus rutas, notas, enlaces compartidos e historial.
+        visible), los dispositivos vinculados, tu pertenencia a mapas de clan, los enlaces de compartir
+        que creaste y tus mapas personales enteros, con todo lo que contienen (también lo que otras
+        personas añadieron en ellos). Las rutas que creaste en mapas de otros se borran de esos mapas:
+        pasan por la papelera, sin nota y sin tu nombre, para que el borrado llegue a los móviles de los
+        demás, y se eliminan del todo a los 7 días. También vaciamos las notas de ruta, las notas de
+        salto y los partes de seguridad que escribiste en mapas de otros, cuando el registro del mapa
+        permite saber que eran tuyos.
       </p>
       <p>
-        <strong>Qué se conserva</strong>: lo que aportaste a mapas de otros (rutas, estados de salto
-        e historial de un mapa de clan) se queda en ese mapa, pero sin tu nombre: pasa a figurar como
-        usuario eliminado y se borra cuando se borre el mapa. Las rutas guardadas solo en tu móvil no
-        las vemos: se borran al desinstalar la app.
+        <strong>Qué se queda, sin tu nombre</strong>: el registro de acciones de los mapas de clan
+        conserva la línea (qué se hizo y cuándo), pero sin tu nombre y sin el detalle. Los saltos que
+        añadiste a rutas de otros y los cambios de estado o de tiempo que hiciste en ellas se quedan, sin
+        tu nombre. Si creaste un clan de Discord, el clan sigue para sus miembros.
+      </p>
+      <p>
+        <strong>Qué no podemos borrar</strong>:
+      </p>
+      <ul>
+        <li>Las copias que queden en los móviles de otras personas que no sincronicen en los 7 días siguientes al borrado.</li>
+        <li>Los mensajes que ya se publicaron en Discord.</li>
+        <li>Las notas de ruta y de salto puestas desde la app en rutas de otros: no guardan quién las escribió.</li>
+        <li>
+          Las copias de seguridad de la base de datos, hasta que caducan: las guardamos como máximo 7
+          meses y, si hubiera que restaurar una, volvemos a aplicar los borrados ya hechos.
+        </li>
+        <li>Las rutas guardadas solo en tu móvil: no las vemos. Se quedan en él y se borran al desinstalar la app.</li>
+      </ul>
+      <p>
+        Si usas la app como <strong>invitado</strong> y solo desvinculas el móvil, la cuenta no se borra
+        en el momento: se borra sola, con sus mapas y rutas, a los 30 días de su último uso.
       </p>
 
       <h2>🍪 Cookies</h2>
@@ -239,7 +282,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated: 2026-09-27">
+    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-01">
       <h2>👤 Data controller</h2>
       <p>
         Avalon Tracker is operated by <strong>Crintech Studios</strong>. For privacy questions,
@@ -332,6 +375,10 @@ function English() {
         <li>
           <strong>Cloudflare</strong> — DNS and CDN.
         </li>
+        <li>
+          <strong>Google Drive</strong> — stores the database backups, encrypted before they leave our
+          machines; only we hold the key.
+        </li>
       </ul>
       <p>
         <strong>We never share data with advertisers, data brokers, or third parties outside service
@@ -341,13 +388,13 @@ function English() {
       <h2>⏳ Retention</h2>
       <ul>
         <li>
-          <strong>User account</strong>: while it exists. If you permanently disconnect Discord or
-          delete your Discord account, your Avalon Tracker record becomes orphan — request deletion
-          at <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
+          <strong>User account</strong>: while it exists. You can ask for it to be deleted at any time
+          (see &quot;Delete your account&quot;).
         </li>
         <li>
           <strong>Guest account</strong>: deleted, with its maps and routes, after 30 days without
-          activity (or earlier, if you sign in with Discord and it merges into your account).
+          activity (or earlier, if you sign in with Discord and it merges into your account, or if you
+          request its deletion).
         </li>
         <li>
           <strong>Linked devices</strong>: until you revoke them or unlink the phone; deleted with your
@@ -359,6 +406,15 @@ function English() {
         <li>
           <strong>Audit log</strong>: while the clan exists. When a clan is deleted, its logs are
           cascade-deleted.
+        </li>
+        <li>
+          <strong>Deletion requests</strong>: we keep the date of the request and its outcome. The
+          account&apos;s internal identifier and the fingerprints of its devices are kept for 7 months
+          after the request is closed, so that we can confirm the deletion to you and apply it again if
+          a backup ever had to be restored; after that only dates and counts remain.
+        </li>
+        <li>
+          <strong>Database backups</strong>: 7 months at most.
         </li>
       </ul>
 
@@ -397,31 +453,61 @@ function English() {
       </p>
 
       <h2 id="borrar-cuenta" className="scroll-mt-36 md:scroll-mt-20">🗑️ Delete your account</h2>
-      <p>You can ask us to delete your Avalon Tracker account (web and mobile app) and its data:</p>
+      <p>
+        You can ask us to delete your Avalon Tracker account (web and mobile app) and its data,
+        including a guest account:
+      </p>
       <ol>
+        <li>In the app: Settings → Account &amp; sync → &quot;Request deletion of my account&quot;.</li>
+        <li>On the website: Profile → &quot;Request deletion of my account&quot;.</li>
         <li>
-          Email{" "}
+          By email, if you can no longer sign in: write to{" "}
           <a href="mailto:avalon@crintech.pro?subject=Delete%20my%20account">avalon@crintech.pro</a>{" "}
-          with the subject &quot;Delete my account&quot;.
+          from the email address of your account (the one on your Discord account), with the subject
+          &quot;Delete my account&quot; and your Discord username. We only act on requests that come
+          from the account&apos;s own email. When we receive one, we write to that same address with
+          the deadline and a code, in case it was not you who asked: that way nobody can delete someone
+          else&apos;s account. If it was you and you want us to do it sooner, reply with that code.
         </li>
-        <li>Tell us your Discord username, the one shown on the website or in the app.</li>
-        <li>We delete it and confirm within 30 days at most.</li>
       </ol>
       <p>
-        If you use the app as a <strong>guest</strong>, there is no need to email us: in Settings →
-        Account &amp; sync, tap &quot;Unlink this device&quot;. The guest account deletes itself, with
-        its maps and routes, 30 days after it was last used.
+        Requesting it deletes nothing right away. We do it by hand, within{" "}
+        <strong>14 days at most</strong> of the request. Until then the account keeps working, you will
+        see a notice with the deadline, and you can cancel the request from the app or the website.
+        Once it is deleted, the app and the website confirm it the next time you open them; if your
+        account has a real email address, we also write to you.
       </p>
       <p>
-        <strong>What is deleted</strong>: your account (Discord ID, username, avatar and email,
-        display name), your linked devices, your clan map memberships and your personal maps in full,
-        with their routes, notes, share links and history.
+        <strong>What is deleted</strong>: your account (Discord ID, username, avatar and email, display
+        name), your linked devices, your clan map memberships, the share links you created and your
+        personal maps in full, with everything in them (including what other people added). The routes
+        you created in other people&apos;s maps are deleted from those maps: they go through the trash,
+        with no note and without your name, so that the deletion reaches everyone else&apos;s phones, and
+        are removed for good after 7 days. We also clear the route notes, hop notes and security reports
+        you wrote in other people&apos;s maps, when the map&apos;s log lets us know they were yours.
       </p>
       <p>
-        <strong>What is kept</strong>: what you contributed to other people&apos;s maps (routes, hop
-        statuses and history in a clan map) stays in that map, but without your name: it is shown as
-        a deleted user and is removed when the map is deleted. Routes stored only on your phone never
-        reach us: they are removed when you uninstall the app.
+        <strong>What stays, without your name</strong>: the action log of clan maps keeps the entry
+        (what was done and when), but without your name or its details. The hops you added to other
+        people&apos;s routes and the status or time changes you made to them stay, without your name. If
+        you created a Discord clan, the clan stays for its members.
+      </p>
+      <p>
+        <strong>What we cannot delete</strong>:
+      </p>
+      <ul>
+        <li>Copies left on the phones of other people who do not sync within 7 days of the deletion.</li>
+        <li>Messages already posted on Discord.</li>
+        <li>Route and hop notes added from the app on other people&apos;s routes: they do not record who wrote them.</li>
+        <li>
+          Database backups, until they expire: we keep them for 7 months at most and, if one ever had to
+          be restored, we apply the completed deletions again.
+        </li>
+        <li>Routes stored only on your phone: we never see them. They stay on it and are removed when you uninstall the app.</li>
+      </ul>
+      <p>
+        If you use the app as a <strong>guest</strong> and only unlink the phone, the account is not
+        deleted right away: it deletes itself, with its maps and routes, 30 days after it was last used.
       </p>
 
       <h2>🍪 Cookies</h2>
