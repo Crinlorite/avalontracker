@@ -147,6 +147,23 @@ describe("deleteAccount", () => {
     });
   });
 
+  // El commit puede llegar después del sello (transacción lenta): entonces una bajada entre medias ya tendría su cursor
+  // por delante de las rutas tocadas y no las vería nunca. restampAfterCommit vuelve a sellarlas por delante del reloj.
+  it("si el sello ya pasó al acabar el commit, restampAfterCommit vuelve a sellar por delante del reloj", async () => {
+    const s = await scenario(prisma);
+    const r = await prisma.$transaction((tx) => del.deleteAccount(tx, s.ana.id), { maxWait: 10_000, timeout: 120_000 });
+    const before = await routeOf(s.bNoted.id);
+    const stamp = await del.restampAfterCommit(prisma, { ...r, stamp: new Date(Date.now() - 1000) });
+    expect(stamp.getTime()).toBeGreaterThan(Date.now());
+    const after = await routeOf(s.bNoted.id);
+    expect(after.updatedAt.getTime()).toBe(stamp.getTime());
+    expect(after.version).toBe(before.version + 1);
+    for (const h of after.hops) if (r.touched.hopIds.includes(h.id)) expect(h.updatedAt.getTime()).toBe(stamp.getTime());
+    // Con el sello aún por delante no hace nada.
+    expect(await del.restampAfterCommit(prisma, { ...r, stamp })).toBe(stamp);
+    expect((await routeOf(s.bNoted.id)).version).toBe(after.version);
+  });
+
   it("el sello de sincronización queda por delante del commit", async () => {
     const s = await scenario(prisma);
     const r = await erase(s.ana.id);
