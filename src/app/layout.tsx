@@ -7,6 +7,7 @@ import { SWRProvider } from "@/components/providers/SWRProvider";
 import { ToastProvider } from "@/components/providers/ToastProvider";
 import LanguageProvider from "@/components/providers/LanguageProvider";
 import "./globals.css";
+import { TermsNotice } from "@/components/legal/TermsNotice";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -147,6 +148,7 @@ export default async function RootLayout({
         <SessionProvider>
           <SWRProvider>
             <LanguageProvider pageLang={pageLang}>
+              <TermsNotice />
               {children}
               <ToastProvider />
             </LanguageProvider>

@@ -1,0 +1,42 @@
+// Aviso visible de los Términos nuevos (apartado 17: 15 días antes): texto aprobado, cuándo sale y dónde.
+import { it, expect } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { translations, translate } from "@/i18n/translations";
+import { termsNoticeVisible, TERMS_NOTICE, TERMS, parseTerms } from "@/lib/legal-terms";
+import { TermsNoticeView } from "@/components/legal/TermsNotice";
+
+it("el texto es el aprobado el 1-dic, en los dos idiomas", () => {
+  expect(translate("es", "terms.notice", { date: "16/12/2026" })).toBe("Hemos actualizado los Términos: explican mejor qué pasa con lo que aportaste si borras tu cuenta. Rigen desde el 16/12/2026.");
+  expect(translate("en", "terms.notice", { date: "2026-12-16" })).toBe("We have updated the Terms: they explain more clearly what happens to what you added if you delete your account. They apply from 2026-12-16.");
+  expect(translations.es["terms.noticeLink"]).toBe("Ver los Términos"); expect(translations.en["terms.noticeLink"]).toBe("See the Terms");
+});
+
+it("sale hasta el día en que rigen (hora de Madrid) y después no", () => {
+  const n = { effective: "2026-12-16" };
+  expect(termsNoticeVisible(n, new Date("2026-12-01T10:00:00Z"))).toBe(true);
+  expect(termsNoticeVisible(n, new Date("2026-12-15T22:59:00Z"))).toBe(true);   // 15-dic, 23:59 en Madrid
+  expect(termsNoticeVisible(n, new Date("2026-12-15T23:00:00Z"))).toBe(false);  // 16-dic, 00:00 en Madrid: ya rigen
+  expect(termsNoticeVisible(null, new Date("2026-12-01T10:00:00Z"))).toBe(false);
+});
+
+it("la fecha del aviso es la de «Vigentes desde» en los dos idiomas", () => {
+  if (!TERMS_NOTICE) return; // sin aviso puesto no hay nada que comparar
+  const [y, m, d] = TERMS_NOTICE.effective.split("-");
+  expect(parseTerms(TERMS.es).effective).toBe(`Vigentes desde: ${d}/${m}/${y}`);
+  expect(parseTerms(TERMS.en).effective).toBe(`Effective from: ${y}-${m}-${d}`);
+});
+
+it("la franja enlaza a los Términos, se puede cerrar y escribe la fecha según el idioma", () => {
+  const es = renderToStaticMarkup(createElement(TermsNoticeView, { lang: "es", effective: "2026-12-16", onClose: () => {} }));
+  expect(es).toContain("Rigen desde el 16/12/2026."); expect(es).toContain('href="/legal/terms"'); expect(es).toContain("Cerrar");
+  const en = renderToStaticMarkup(createElement(TermsNoticeView, { lang: "en", effective: "2026-12-16", onClose: () => {} }));
+  expect(en).toContain("They apply from 2026-12-16."); expect(en).toContain("Close");
+});
+
+it("va en el layout raíz, para todas las páginas", () => {
+  const layout = readFileSync(join(__dirname, "../../src/app/layout.tsx"), "utf8");
+  expect(layout).toContain("<TermsNotice />");
+});

@@ -2,6 +2,8 @@
 // 1.ª línea título; 2.ª «Etiqueta: fecha»; luego párrafos sueltos; «N. Título» abre apartado;
 // «- » viñeta y «  - » viñeta anidada. La versión española es la original.
 
+import { madridDay } from "@/lib/account-deletion/deadline";
+
 export type TermsBlock =
   | { kind: "p"; text: string }
   | { kind: "ul"; items: { text: string; sub?: string[] }[] };
@@ -300,3 +302,13 @@ avalon@crintech.pro is Avalon Tracker's single point of contact, for users and f
 `;
 
 export const TERMS = { es: ES, en: EN } as const;
+
+// Aviso visible de unos Términos nuevos (apartado 17: los cambios importantes se
+// anuncian en la web al menos 15 días antes). `effective` es el día en que rigen
+// (AAAA-MM-DD, el mismo de «Vigentes desde»); null sin aviso.
+export const TERMS_NOTICE: { effective: string } | null = null;
+
+/** ¿Se enseña el aviso? Hasta el día en que rigen (hora de Madrid); después, no. */
+export function termsNoticeVisible(n: { effective: string } | null, now: Date): boolean {
+  return !!n && madridDay(now) < n.effective;
+}
