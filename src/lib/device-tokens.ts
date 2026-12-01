@@ -8,7 +8,14 @@ import { signBody, verifySignature } from "@/lib/hmac";
 const PREFIX = "avt_";
 const LAST_USED_EVERY_MS = 60 * 60 * 1000;
 
-const hash = (t: string) => crypto.createHash("sha256").update(t).digest("hex");
+/** Huella SHA-256 (hexadecimal) de un token: lo único que se guarda en la base. */
+export function hashDeviceToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+/** ¿Tiene forma de token de dispositivo? (prefijo y longitud; no dice si vale). */
+export function looksLikeDeviceToken(token: string | null | undefined): token is string {
+  return !!token && token.startsWith(PREFIX) && token.length >= 40 && token.length <= 200;
+}
 function secret(): string {
   const s = process.env.AUTH_SECRET;
   if (!s) throw new Error("AUTH_SECRET no configurado");
@@ -18,16 +25,16 @@ function secret(): string {
 export async function createDeviceToken(userId: string, name: string) {
   const token = PREFIX + crypto.randomBytes(32).toString("base64url");
   const row = await prisma.deviceToken.create({
-    data: { userId, name: name.trim().slice(0, 60) || "Dispositivo", tokenHash: hash(token) },
+    data: { userId, name: name.trim().slice(0, 60) || "Dispositivo", tokenHash: hashDeviceToken(token) },
     select: { id: true },
   });
   return { token, deviceId: row.id };
 }
 
 export async function verifyDeviceToken(token: string | null | undefined) {
-  if (!token || !token.startsWith(PREFIX) || token.length < 40 || token.length > 200) return null;
+  if (!looksLikeDeviceToken(token)) return null;
   const row = await prisma.deviceToken.findUnique({
-    where: { tokenHash: hash(token) },
+    where: { tokenHash: hashDeviceToken(token) },
     select: { id: true, userId: true, revokedAt: true, lastUsedAt: true },
   });
   if (!row || row.revokedAt) return null;
