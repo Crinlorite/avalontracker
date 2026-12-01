@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DevicesPanel } from "@/components/profile/DevicesPanel";
+import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
 
 export default function ProfilePage() {
   const { me, mutate } = useMe();
@@ -82,6 +83,8 @@ export default function ProfilePage() {
         <h2 className="mb-2 text-lg font-semibold text-white">{t("devices.title")}</h2>
         <DevicesPanel />
       </section>
+
+      <DeleteAccountSection isGuest={me.isGuest} username={me.discordUsername} />
     </div>
   );
 }
