@@ -332,3 +332,32 @@ model AuditLog {
 
   @@index([clanId, createdAt(sort: Desc)])
 }
+
+// ============ Solicitudes de borrado de cuenta ============
+
+// Pedir no borra nada: la solicitud espera a que se ejecute a mano con
+// scripts/account-deletions.ts. La fila sobrevive al borrado: es el registro
+// y lo que permite confirmárselo al usuario.
+model AccountDeletionRequest {
+  id            String    @id @default(cuid())
+  // Sin FK: la fila sobrevive al borrado y sirve de registro y de confirmación.
+  userId        String?   // se vacía a los 7 meses de cerrarse
+  // = userId mientras está PENDING; null al cerrarla. Único → como mucho una
+  // pendiente por cuenta, garantizado por la base de datos.
+  pendingKey    String?   @unique
+  isGuest       Boolean
+  via           String    // "app" | "web" | "email" | "restore"
+  // Desde dónde se pidió, para detectar suplantación en la revisión.
+  deviceId      String?   // token de dispositivo que la pidió (si fue por la app)
+  deviceSince   DateTime? // cuándo se vinculó ese dispositivo
+  requestedAt   DateTime  @default(now())
+  deadline      DateTime  // requestedAt + 14 días (día natural, Europe/Madrid)
+  status        String    @default("PENDING") // PENDING | CANCELLED | DONE | GONE
+  closedAt      DateTime?
+  // Huellas SHA-256 de los tokens de dispositivo de la cuenta al borrarla:
+  // permiten confirmar «borrada» a un móvil con el token muerto. Se vacían a los 7 meses.
+  tokenHashes   Json?
+  summary       Json?     // recuentos (números, sin datos personales)
+  @@index([status])
+  @@index([userId])
+}
