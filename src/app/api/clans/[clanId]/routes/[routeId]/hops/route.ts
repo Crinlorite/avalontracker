@@ -42,7 +42,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   const route = await prisma.route.findFirst({
-    where: { id: routeId, clanId },
+    where: { id: routeId, clanId, deletedAt: null },
     include: { hops: { where: { deletedAt: null }, orderBy: { order: "desc" }, take: 1 } },
   });
   if (!route) return apiError("NOT_FOUND", 404, "Ruta no encontrada");

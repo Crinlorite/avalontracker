@@ -5,6 +5,7 @@ import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/perm
 import { apiError, internalError } from "@/lib/api-error";
 
 import { TRASH_TTL_MS as TTL_MS } from "@/lib/trash";
+import { ERASED_ROUTE } from "@/lib/account-deletion/ghost";
 
 type RouteParams = { params: Promise<{ clanId: string }> };
 
@@ -36,7 +37,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
 
   const hops = await prisma.routeHop.findMany({
     where: {
-      route: { clanId },
+      route: { clanId, NOT: ERASED_ROUTE }, // lo borrado con una cuenta no se enseña
       deletedAt: { not: null, gte: ttlAgo },
     },
     orderBy: [{ deletedAt: "desc" }, { order: "asc" }],

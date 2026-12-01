@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
 import { Prisma } from "@/generated/prisma/client";
+import { isErasedRoute } from "@/lib/account-deletion/ghost";
 
 export const PULL_LIMIT = 500;
 export const PUSH_LIMIT = 200;
@@ -130,8 +131,9 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
 
   for (const r of routesById.values()) {
     const key: ChangeKey = { kind: "route", id: r.id };
-    const existing = await prisma.route.findUnique({ where: { id: r.id } });
-    if (existing && existing.clanId !== clanId) { rejected.push({ key, reason: "not_in_map" }); continue; }
+    const existing = await prisma.route.findUnique({ where: { id: r.id }, include: { createdBy: { select: { discordId: true } } } });
+    // Una ruta borrada con su cuenta (papelera + fantasma) no vuelve: como si no fuera de este mapa.
+    if (existing && (existing.clanId !== clanId || isErasedRoute(existing))) { rejected.push({ key, reason: "not_in_map" }); continue; }
     if (!existing) {
       let created;
       try {
@@ -179,8 +181,8 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
 
   for (const h of hopsByKey.values()) {
     const key: ChangeKey = { kind: "hop", routeId: h.routeId, fromZone: h.fromZone, toZone: h.toZone };
-    const route = await prisma.route.findUnique({ where: { id: h.routeId }, select: { clanId: true, deletedAt: true } });
-    if (!route || route.clanId !== clanId) { rejected.push({ key, reason: "not_in_map" }); continue; }
+    const route = await prisma.route.findUnique({ where: { id: h.routeId }, select: { clanId: true, deletedAt: true, createdBy: { select: { discordId: true } } } });
+    if (!route || route.clanId !== clanId || isErasedRoute(route)) { rejected.push({ key, reason: "not_in_map" }); continue; }
     const natural = { routeId: h.routeId, fromZoneId: zoneId.get(h.fromZone)!, toZoneId: zoneId.get(h.toZone)! };
     const existing = await prisma.routeHop.findUnique({
       where: { routeId_fromZoneId_toZoneId: natural },

@@ -47,11 +47,11 @@ export async function POST(request: Request, { params }: RouteParams) {
 
   const [target, source] = await Promise.all([
     prisma.route.findFirst({
-      where: { id: routeId, clanId },
+      where: { id: routeId, clanId, deletedAt: null },
       include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
     }),
     prisma.route.findFirst({
-      where: { id: parsed.data.sourceRouteId, clanId },
+      where: { id: parsed.data.sourceRouteId, clanId, deletedAt: null },
       include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
     }),
   ]);

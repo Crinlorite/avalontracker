@@ -32,7 +32,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   if (!parsed.success) return apiError("VALIDATION_ERROR", 400, "Datos inválidos", { issues: parsed.error.issues });
 
   const hop = await prisma.routeHop.findFirst({ where: { id: hopIdInt, routeId }, include: { route: true } });
-  if (!hop || hop.route.clanId !== clanId) return apiError("NOT_FOUND", 404, "Hop no encontrado");
+  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
 
   const updated = await prisma.routeHop.update({
     where: { id: hopIdInt },
@@ -73,7 +73,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   if (!Number.isInteger(hopIdInt)) return apiError("VALIDATION_ERROR", 400, "hopId inválido");
 
   const hop = await prisma.routeHop.findFirst({ where: { id: hopIdInt, routeId }, include: { route: true } });
-  if (!hop || hop.route.clanId !== clanId) return apiError("NOT_FOUND", 404, "Hop no encontrado");
+  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
 
   await prisma.routeHop.delete({ where: { id: hopIdInt } });
   await prisma.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });

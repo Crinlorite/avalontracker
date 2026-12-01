@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
+import { ERASED_ROUTE } from "@/lib/account-deletion/ghost";
 
 // POST /api/clans/[clanId]/routes/[routeId]/restore
 //
@@ -43,7 +44,7 @@ export async function POST(req: Request, { params }: RouteParams) {
   }
 
   const route = await prisma.route.findFirst({
-    where: { id: routeId, clanId },
+    where: { id: routeId, clanId, NOT: ERASED_ROUTE }, // lo borrado con una cuenta no se restaura
     include: { hops: true },
   });
   if (!route) return apiError("NOT_FOUND", 404, "Ruta no encontrada");

@@ -66,7 +66,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   const rl = consumeToken(patchLim, session.user.id);
   if (!rl.ok) return apiError("RATE_LIMITED", 429, "Demasiadas actualizaciones", { retryAfterMs: rl.retryAfterMs });
 
-  const current = await prisma.route.findFirst({ where: { id: routeId, clanId } });
+  const current = await prisma.route.findFirst({ where: { id: routeId, clanId, deletedAt: null } });
   if (!current) return apiError("NOT_FOUND", 404, "Ruta no encontrada");
 
   const ifMatch = parseIfMatch(request.headers.get("if-match"));
