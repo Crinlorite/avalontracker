@@ -226,7 +226,8 @@ function Spanish() {
         pasan por la papelera, sin nota y sin tu nombre, para que el borrado llegue a los móviles de los
         demás, y se eliminan del todo a los 7 días. También vaciamos las notas de ruta, las notas de
         salto y los partes de seguridad que escribiste en mapas de otros, cuando el registro del mapa
-        permite saber que eran tuyos.
+        permite saber que eran tuyos. Los enlaces para compartir que creaste dejan de funcionar, y quien
+        entró a un mapa por uno de ellos deja de tener acceso.
       </p>
       <p>
         <strong>Qué se queda, sin tu nombre</strong>: el registro de acciones de los mapas de clan
@@ -484,7 +485,9 @@ function English() {
         you created in other people&apos;s maps are deleted from those maps: they go through the trash,
         with no note and without your name, so that the deletion reaches everyone else&apos;s phones, and
         are removed for good after 7 days. We also clear the route notes, hop notes and security reports
-        you wrote in other people&apos;s maps, when the map&apos;s log lets us know they were yours.
+        you wrote in other people&apos;s maps, when the map&apos;s log lets us know they were yours. The
+        share links you created stop working, and anyone who joined a map through one of them loses
+        access.
       </p>
       <p>
         <strong>What stays, without your name</strong>: the action log of clan maps keeps the entry

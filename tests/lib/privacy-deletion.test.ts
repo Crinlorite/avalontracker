@@ -41,6 +41,11 @@ describe("política: borrar tu cuenta", () => {
     expect(s).not.toContain("90 days");
   });
 
+  it("los enlaces que creaste dejan de funcionar y quien entró por ellos pierde el acceso, en los dos idiomas", () => {
+    expect(section(es)).toContain("Los enlaces para compartir que creaste dejan de funcionar, y quien entró a un mapa por uno de ellos deja de tener acceso.");
+    expect(section(en)).toContain("The share links you created stop working, and anyone who joined a map through one of them loses access.");
+  });
+
   it("«Retención» dice los mismos plazos en los dos idiomas: 7 meses para el identificador y para las copias", () => {
     const flat = (t: string) => t.replace(/<[^>]+>/g, "").replace(/\s+/g, " "); // sin etiquetas: cada viñeta empieza con <strong>…</strong>
     expect(flat(es)).toContain("se conservan 7 meses después de cerrarla"); expect(flat(es)).toContain("Copias de seguridad de la base de datos: como máximo 7 meses.");
