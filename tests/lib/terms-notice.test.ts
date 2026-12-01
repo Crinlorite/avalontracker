@@ -2,13 +2,14 @@
 import { it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { translations, translate } from "@/i18n/translations";
 import { termsNoticeVisible, TERMS_NOTICE, TERMS, parseTerms } from "@/lib/legal-terms";
 import { TermsNoticeView } from "@/components/legal/TermsNotice";
+import { PRIVATE_AREA_PREFIXES, hasSidebar } from "@/lib/private-area";
 
-it("el texto es el aprobado el 1-dic, en los dos idiomas", () => {
+it("el texto es el aprobado, en los dos idiomas", () => {
   expect(translate("es", "terms.notice", { date: "16/12/2026" })).toBe("Hemos actualizado los Términos: explican mejor qué pasa con lo que aportaste si borras tu cuenta. Rigen desde el 16/12/2026.");
   expect(translate("en", "terms.notice", { date: "2026-12-16" })).toBe("We have updated the Terms: they explain more clearly what happens to what you added if you delete your account. They apply from 2026-12-16.");
   expect(translations.es["terms.noticeLink"]).toBe("Ver los Términos"); expect(translations.en["terms.noticeLink"]).toBe("See the Terms");
@@ -39,4 +40,18 @@ it("la franja enlaza a los Términos, se puede cerrar y escribe la fecha según 
 it("va en el layout raíz, para todas las páginas", () => {
   const layout = readFileSync(join(__dirname, "../../src/app/layout.tsx"), "utf8");
   expect(layout).toContain("<TermsNotice />");
+});
+
+// En las páginas privadas el menú lateral es fijo y ocupa 256 px desde arriba del todo (md en adelante): sin hueco,
+// tapaba la parte izquierda de la franja. Las rutas privadas son las carpetas de src/app/(auth).
+it("en las páginas con menú lateral la franja deja su hueco a la izquierda", () => {
+  const dirs = readdirSync(join(__dirname, "../../src/app/(auth)"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `/${d.name}`);
+  expect([...PRIVATE_AREA_PREFIXES].sort()).toEqual(dirs.sort());
+  for (const p of ["/dashboard", "/profile", "/clan/abc", "/clan/abc/settings"]) expect(hasSidebar(p), p).toBe(true);
+  for (const p of ["/", "/map", "/legal/terms", "/zones", "/clanes", "/dashboards", null]) expect(hasSidebar(p), String(p)).toBe(false);
+  const withSidebar = renderToStaticMarkup(createElement(TermsNoticeView, { lang: "es", effective: "2026-12-16", onClose: () => {}, withSidebar: true }));
+  expect(withSidebar).toContain("md:pl-64");
+  expect(renderToStaticMarkup(createElement(TermsNoticeView, { lang: "es", effective: "2026-12-16", onClose: () => {} }))).not.toContain("md:pl-64");
+  const src = readFileSync(join(__dirname, "../../src/components/legal/TermsNotice.tsx"), "utf8").replace(/\s+/g, " ");
+  expect(src).toContain("withSidebar={hasSidebar(pathname)}");
 });
