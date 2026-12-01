@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { signBody, verifySignature } from "@/lib/hmac";
+import { logger } from "@/lib/logger";
+import { deleteAccount, restampAfterCommit } from "@/lib/account-deletion/delete-account";
+import { scrubClosedRequests } from "@/lib/account-deletion/requests";
 
 // Cuentas invitadas: permiten usar un mapa personal sin Discord. El
 // invitado es un User normal con isGuest=true e identificadores
@@ -81,24 +84,42 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
   });
 }
 
-// Borra invitados sin actividad (y sus mapas personales). Actividad =
-// lastSeenAt, que se refresca al usar la app (ver touchGuest).
+// Borra invitados sin actividad. Actividad = lastSeenAt, que se refresca al
+// usar la app (ver touchGuest). Un invitado SÍ puede haber entrado en mapas de
+// otros (por enlace): se borra con el mismo borrado que una cuenta normal. Los
+// que tienen una solicitud de borrado pendiente no se tocan: su borrado pasa por
+// la ejecución manual. Un fallo con uno no para a los demás (se reintenta en la
+// pasada siguiente). Devuelve cuántos se han purgado de verdad.
 export async function purgeIdleGuests(now = Date.now()): Promise<number> {
   const cutoff = new Date(now - GUEST_IDLE_MS);
   const idle = await prisma.user.findMany({
-    where: { isGuest: true, OR: [{ lastSeenAt: { lt: cutoff } }, { lastSeenAt: null, createdAt: { lt: cutoff } }] },
+    where: {
+      isGuest: true,
+      OR: [{ lastSeenAt: { lt: cutoff } }, { lastSeenAt: null, createdAt: { lt: cutoff } }],
+      id: { notIn: (await prisma.accountDeletionRequest.findMany({ where: { status: "PENDING", isGuest: true }, select: { userId: true } }))
+        .map((r) => r.userId).filter((id): id is string => id !== null) },
+    },
     select: { id: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: 200,
   });
+  let purged = 0;
   for (const { id } of idle) {
-    // Borrar el clan arrastra en cascada miembros, rutas, saltos y
-    // auditoría. Un invitado solo participa en sus mapas personales.
-    await prisma.$transaction([
-      prisma.clan.deleteMany({ where: { createdById: id, kind: "PERSONAL" } }),
-      prisma.user.delete({ where: { id } }),
-    ]);
+    try {
+      const r = await prisma.$transaction((tx) => deleteAccount(tx, id), { maxWait: 10_000, timeout: 120_000 });
+      await restampAfterCommit(prisma, r);
+      purged++;
+    } catch (err) {
+      logger.warn({ err, guestId: id }, "guest purge failed for one guest");
+    }
   }
-  return idle.length;
+  return purged;
+}
+
+// Limpieza de las solicitudes de borrado cerradas hace más de 7 meses. Vive
+// aquí para que register() no gane otro import dinámico.
+export function scrubDeletionRecords(now?: Date): Promise<number> {
+  return scrubClosedRequests(prisma, now);
 }
 
 // Marca actividad del invitado (como mucho una escritura por hora).

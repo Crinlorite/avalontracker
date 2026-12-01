@@ -9,6 +9,12 @@ export type DeletionVia = "app" | "web" | "email" | "restore";
 
 export const REQUEST_ID_RE = /^c[a-z0-9]{20,30}$/;
 
+// Cuánto se guardan la cuenta, el dispositivo y las huellas de una solicitud
+// cerrada: 7 meses (212 días, decidido el 1-dic). Tiene que durar más que la
+// copia de seguridad más vieja, para poder repetir un borrado tras restaurarla.
+export const RECORD_KEEP_DAYS = 212;
+export const RECORD_KEEP_MS = RECORD_KEEP_DAYS * 24 * 60 * 60 * 1000;
+
 /** La cuenta no existe o es la fantasma: no hay nada que pedir. */
 export class NoAccountError extends Error {
   constructor() { super("No existe esa cuenta"); this.name = "NoAccountError"; }
@@ -84,4 +90,13 @@ export async function cancelRequestById(db: Db, requestId: string, now: Date = n
 /** Lo que se le enseña al dueño: id, estado y fechas. */
 export function publicRequest(r: AccountDeletionRequest): { id: string; status: "pending"; requestedAt: string; deadline: string } {
   return { id: r.id, status: "pending", requestedAt: r.requestedAt.toISOString(), deadline: r.deadline.toISOString() };
+}
+
+/** A los 7 meses de cerrarse, una solicitud pierde la cuenta, el dispositivo y las huellas: quedan fechas y recuentos. */
+export async function scrubClosedRequests(db: Db, now: Date = new Date()): Promise<number> {
+  const r = await db.accountDeletionRequest.updateMany({
+    where: { status: { not: "PENDING" }, closedAt: { lt: new Date(now.getTime() - RECORD_KEEP_MS) }, userId: { not: null } },
+    data: { userId: null, deviceId: null, tokenHashes: Prisma.DbNull },
+  });
+  return r.count;
 }
