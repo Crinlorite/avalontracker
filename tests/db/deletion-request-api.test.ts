@@ -28,6 +28,11 @@ const req = (o: Opt = {}) => new Request("http://t/api/v1/me/deletion-request", 
 });
 const web = { origin: "http://t", "x-forwarded-host": "t" }; // lo que manda el navegador desde el propio sitio
 const rows = (userId: string) => prisma.accountDeletionRequest.findMany({ where: { userId }, orderBy: { requestedAt: "asc" } });
+const guestUser = async () => {
+  const g = await prisma.user.create({ data: { discordId: `guest_x${++seq}`, discordUsername: "Guest", email: `x${seq}@guest.invalid`, isGuest: true } });
+  return { id: g.id, token: (await dt.createDeviceToken(g.id, "G")).token };
+};
+const guestPost = (token: string, ip: string) => route.POST(req({ token, body: { confirm: true }, headers: { "x-real-ip": ip } }));
 
 describe("pedir el borrado", () => {
   it("Ana no puede pedir el de Bea: un campo de más → 400 y ninguna fila; sin campos de más, fila solo de Ana con su dispositivo", async () => {
@@ -169,6 +174,36 @@ describe("pedir el borrado", () => {
     const u = await user(); const t = await dt.createDeviceToken(u.id, "A");
     expect((await post(t.token, "2a01:db8:1:2::9")).status).toBe(201);                  // una cuenta de Discord no cuenta
     expect((await post(d.token, "203.0.113.7")).status).toBe(201);                      // desde otra red (IPv4), sí
+  });
+
+  // Revisión de seguridad del 1-dic: el tope por red se gastaba DESPUÉS de crear, y varias peticiones a la vez pasaban
+  // todas la consulta. Ahora se gasta antes y se devuelve si no se crea nada.
+  it("invitados: varias peticiones a la vez desde una red no se saltan el tope de 3", async () => {
+    const gs = await Promise.all(Array.from({ length: 6 }, () => guestUser()));
+    const res = await Promise.all(gs.map((g) => guestPost(g.token, "198.51.100.23")));
+    expect(res.map((r) => r.status).sort()).toEqual([201, 201, 201, 429, 429, 429]);
+  });
+
+  // Decidido el 1-dic: como mucho 20 solicitudes de invitado al día entre todas las redes, contadas en la tabla.
+  it("invitados, todos juntos: como mucho 20 al día; a las cuentas de Discord no les afecta y quien se queda fuera no gasta el tope de su red", async () => {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const already = await prisma.accountDeletionRequest.count({ where: { isGuest: true, requestedAt: { gt: since } } });
+    const filler: string[] = [];
+    for (let i = already; i < 20; i++) {
+      const g = await guestUser();
+      filler.push((await prisma.accountDeletionRequest.create({ data: { userId: g.id, pendingKey: g.id, isGuest: true, via: "web", deadline: new Date(Date.now() + 14 * 86_400_000) } })).id);
+    }
+    const out = [await guestUser(), await guestUser(), await guestUser()];
+    for (const g of out) {
+      const r = await guestPost(g.token, "198.51.100.77");
+      expect(r.status).toBe(429); expect((await r.json()).error.code).toBe("RATE_LIMITED");
+      expect(await rows(g.id)).toHaveLength(0);
+    }
+    const u = await user(); const t = await dt.createDeviceToken(u.id, "A");
+    expect((await guestPost(t.token, "198.51.100.77")).status).toBe(201);
+    await prisma.accountDeletionRequest.deleteMany({ where: { id: { in: filler } } });
+    // Con sitio otra vez, esa red sigue teniendo sus 3: los tres de antes no gastaron nada.
+    for (const g of out) expect((await guestPost(g.token, "198.51.100.77")).status).toBe(201);
   });
 
   it("/api/v1/me da el usuario de Discord (null para un invitado)", async () => {

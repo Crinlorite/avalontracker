@@ -13,8 +13,8 @@ const imports = (file: string) => {
 };
 
 describe("script de borrados dentro de la imagen", () => {
-  it("el módulo portátil tiene sus cinco ficheros", () => {
-    expect(portable.map((f) => f.split("/").pop()).sort()).toEqual(["deadline.ts", "delete-account.ts", "ghost.ts", "requests.ts", "run.ts"]);
+  it("el módulo portátil tiene sus seis ficheros", () => {
+    expect(portable.map((f) => f.split("/").pop()).sort()).toEqual(["anchor-author.ts", "deadline.ts", "delete-account.ts", "ghost.ts", "requests.ts", "run.ts"]);
   });
   it("solo importa módulos de Node, el adaptador de Postgres, el cliente generado y el módulo portátil", () => {
     for (const file of files) for (const spec of imports(file)) {

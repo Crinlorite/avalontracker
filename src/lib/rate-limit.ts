@@ -40,3 +40,9 @@ export function consumeToken(limiter: Limiter, key: string): ConsumeResult {
   entry.count += 1;
   return { ok: true, remaining: limiter.config.max - entry.count };
 }
+
+/** Devuelve un token gastado que no llegó a usarse (p. ej. se gastó antes de crear algo y al final no se creó). */
+export function refundToken(limiter: Limiter, key: string): void {
+  const entry = limiter.cache.get(key);
+  if (entry && entry.resetAt > Date.now() && entry.count > 0) entry.count -= 1;
+}
