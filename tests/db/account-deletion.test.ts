@@ -1,80 +1,139 @@
-// Borrar una cuenta a petición (scripts/delete-account.ts; sección «Borrar tu cuenta» de /legal/privacy).
+// Borrado de una cuenta: qué se borra, qué se queda sin nombre y qué no se toca.
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { startTestDb } from "./setup";
+import { scenario, discordUser, joinByLink } from "./deletion-fixtures";
 
 let db: Awaited<ReturnType<typeof startTestDb>>;
 let prisma: typeof import("@/lib/prisma").prisma;
-beforeAll(async () => { db = await startTestDb(); prisma = (await import("@/lib/prisma")).prisma; }, 120_000);
+let del: typeof import("@/lib/account-deletion/delete-account");
+let ghostMod: typeof import("@/lib/account-deletion/ghost");
+beforeAll(async () => {
+  db = await startTestDb();
+  prisma = (await import("@/lib/prisma")).prisma;
+  del = await import("@/lib/account-deletion/delete-account");
+  ghostMod = await import("@/lib/account-deletion/ghost");
+}, 120_000);
 afterAll(async () => { await prisma?.$disconnect(); await db?.stop(); });
 
-let seq = 0;
-async function user(name: string) {
-  seq++;
-  return prisma.user.create({ data: { discordId: `2000000000000000${seq}`.slice(0, 18), discordUsername: name, displayName: name, email: `${name}@x.test` } });
+async function erase(userId: string) {
+  const r = await prisma.$transaction((tx) => del.deleteAccount(tx, userId), { maxWait: 10_000, timeout: 120_000 });
+  return { ...r, stamp: await del.restampAfterCommit(prisma, r) };
 }
-async function zones() {
-  return Promise.all(["Casitos-Atinaum", "Hiles-Izizaum"].map((name) =>
-    prisma.zone.upsert({ where: { name }, create: { name, type: "AVALON", tier: 6 }, update: {} })));
-}
-async function route(clanId: string, createdById: string, statusSetById?: string) {
-  const [a, b] = await zones();
-  return prisma.route.create({ data: { clanId, createdById, disabledById: statusSetById ?? null, hops: { create: [
-    { order: 0, fromZoneId: a.id, toZoneId: b.id, portalSize: 7, expiresAt: new Date(Date.now() + 3600e3), statusSetById: statusSetById ?? null },
-  ] } }, include: { hops: true } });
-}
-
-async function scenario() {
-  const ana = await user(`ana${seq}`);
-  const bea = await user(`bea${seq}`);
-  await prisma.deviceToken.create({ data: { userId: ana.id, name: "Pixel", tokenHash: `h-${ana.id}` } });
-  // Mapa personal de Ana, con una ruta de Bea añadida por enlace de edición.
-  const personal = await prisma.clan.create({ data: { name: `personal-${ana.id}`, kind: "PERSONAL", createdById: ana.id } });
-  await prisma.mapShare.create({ data: { clanId: personal.id, role: "CONTRIBUTOR", tokenHash: `s-${ana.id}`, createdById: ana.id } });
-  const bInPersonal = await route(personal.id, bea.id);
-  // Mapa de clan de Discord creado por Ana, donde las dos aportan.
-  const guild = await prisma.clan.create({ data: { name: `guild-${ana.id}`, kind: "DISCORD", discordGuildId: `g-${ana.id}`, createdById: ana.id } });
-  for (const u of [ana, bea]) await prisma.clanMember.create({ data: { userId: u.id, clanId: guild.id, appRole: "CONTRIBUTOR", roleSource: "test" } });
-  const aInGuild = await route(guild.id, ana.id, ana.id);
-  const bInGuild = await route(guild.id, bea.id);
-  await prisma.mapShare.create({ data: { clanId: guild.id, role: "VIEWER", tokenHash: `sg-${ana.id}`, createdById: ana.id } });
-  await prisma.auditLog.create({ data: { clanId: guild.id, userId: ana.id, action: "ROUTE_CREATE", targetId: aInGuild.id } });
-  return { ana, bea, personal, bInPersonal, guild, aInGuild, bInGuild };
-}
+const ghost = () => prisma.user.findUniqueOrThrow({ where: { discordId: ghostMod.DELETED_USER_DISCORD_ID } });
+const routeOf = (id: string) => prisma.route.findUniqueOrThrow({ where: { id }, include: { hops: { orderBy: { order: "asc" } } } });
 
 describe("deleteAccount", () => {
-  it("borra la cuenta, sus dispositivos, sus membresías y sus mapas personales enteros", async () => {
-    const { deleteAccount } = await import("../../scripts/delete-account");
-    const s = await scenario();
-    await deleteAccount(prisma, s.ana.id);
+  it("borra la cuenta, sus dispositivos, sus membresías y sus mapas personales enteros (también lo que otros añadieron)", async () => {
+    const s = await scenario(prisma);
+    await erase(s.ana.id);
     expect(await prisma.user.findUnique({ where: { id: s.ana.id } })).toBeNull();
     expect(await prisma.deviceToken.count({ where: { userId: s.ana.id } })).toBe(0);
     expect(await prisma.clanMember.count({ where: { userId: s.ana.id } })).toBe(0);
     expect(await prisma.clan.findUnique({ where: { id: s.personal.id } })).toBeNull();
     expect(await prisma.route.findUnique({ where: { id: s.bInPersonal.id } })).toBeNull();
+    expect(await prisma.mapShare.count({ where: { clanId: s.personal.id } })).toBe(0);
+    expect(await prisma.user.findUnique({ where: { id: s.bea.id } })).not.toBeNull();
+    expect(await prisma.deviceToken.count({ where: { userId: s.bea.id } })).toBe(1);
   });
 
-  it("lo aportado a un mapa de clan se queda para el clan, a nombre de «usuario eliminado»", async () => {
-    const { deleteAccount, DELETED_USER_DISCORD_ID } = await import("../../scripts/delete-account");
-    const s = await scenario();
-    await deleteAccount(prisma, s.ana.id);
-    const ghost = await prisma.user.findUniqueOrThrow({ where: { discordId: DELETED_USER_DISCORD_ID } });
-    expect(ghost.email).not.toContain(s.ana.discordUsername);
-    const guild = await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } });
-    expect(guild.createdById).toBe(ghost.id);
-    const kept = await prisma.route.findUniqueOrThrow({ where: { id: s.aInGuild.id }, include: { hops: true } });
-    expect([kept.createdById, kept.disabledById, kept.hops[0].statusSetById]).toEqual([ghost.id, ghost.id, ghost.id]);
-    expect((await prisma.route.findUniqueOrThrow({ where: { id: s.bInGuild.id } })).createdById).toBe(s.bea.id);
+  it("sus rutas en mapas de otros van a la papelera, sin nota y a nombre de «usuario eliminado», con sus saltos", async () => {
+    const s = await scenario(prisma);
+    // Una de ellas ya estaba en la papelera desde hace 3 días: conserva su fecha (se barre antes).
+    const old = new Date(Date.now() - 3 * 864e5);
+    await prisma.route.update({ where: { id: s.aInBeaMap.id }, data: { deletedAt: old, hops: { updateMany: { where: {}, data: { deletedAt: old } } } } });
+    const before = Date.now();
+    await erase(s.ana.id);
+    const g = await ghost();
+    const inGuild = await routeOf(s.aInGuild.id);
+    expect(inGuild).toMatchObject({ notes: null, createdById: g.id, disabledById: null, clanId: s.guild.id });
+    expect(inGuild.deletedAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(inGuild.hops.map((h) => [h.deletedAt?.getTime(), h.statusNote, h.statusSetById])).toEqual(inGuild.hops.map(() => [inGuild.deletedAt!.getTime(), null, null]));
+    const inBeaMap = await routeOf(s.aInBeaMap.id);
+    expect(inBeaMap).toMatchObject({ notes: null, createdById: g.id, deletedAt: old });
+    expect(inBeaMap.hops.every((h) => h.deletedAt?.getTime() === old.getTime())).toBe(true);
+    expect(ghostMod.isErasedRoute({ deletedAt: inGuild.deletedAt, createdBy: { discordId: g.discordId } })).toBe(true);
+    expect(ghostMod.isErasedRoute({ deletedAt: null, createdBy: { discordId: g.discordId } })).toBe(false);
+  });
+
+  it("vacía los textos que escribió en lo de otros, quita su «quién» y no toca lo de Bea", async () => {
+    const s = await scenario(prisma);
+    await erase(s.ana.id);
+    const noted = await routeOf(s.bNoted.id);
+    expect(noted).toMatchObject({ notes: null, createdById: s.bea.id, deletedAt: null });
+    expect(noted.hops[0]).toMatchObject({ statusNote: null, statusSetById: null, status: "COLLAPSED", deletedAt: null });
+    expect(await routeOf(s.bDisabled.id)).toMatchObject({ disabledById: null, status: "DISABLED", createdById: s.bea.id, deletedAt: null });
+    const own = await routeOf(s.bOwn.id);
+    expect(own.notes).toBe("nota de Bea");
+    expect(own.hops[0]).toMatchObject({ statusNote: "nota de Bea en el salto", statusSetById: s.bea.id });
+    expect((await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } })).anchorNotes).toBeNull();
+  });
+
+  it("un texto que otro cambió después no se toca", async () => {
+    const s = await scenario(prisma);
+    await prisma.route.update({ where: { id: s.bNoted.id }, data: { notes: "la cambió Bea" } });
+    await prisma.clan.update({ where: { id: s.guild.id }, data: { anchorNotes: "parte de Bea" } });
+    await prisma.auditLog.create({ data: { clanId: s.guild.id, userId: s.bea.id, action: "ANCHOR_STATUS_UPDATE", details: { level: "SAFE", notesLength: 12 }, createdAt: new Date(Date.now() + 1000) } });
+    await erase(s.ana.id);
+    expect((await routeOf(s.bNoted.id)).notes).toBe("la cambió Bea");
+    expect((await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } })).anchorNotes).toBe("parte de Bea");
+  });
+
+  it("la auditoría pasa a «usuario eliminado» y sin details; la de Bea queda igual", async () => {
+    const s = await scenario(prisma);
+    await erase(s.ana.id);
+    const g = await ghost();
     expect(await prisma.auditLog.count({ where: { userId: s.ana.id } })).toBe(0);
-    expect(await prisma.auditLog.count({ where: { clanId: s.guild.id, userId: ghost.id } })).toBe(1);
-    expect(await prisma.mapShare.count({ where: { createdById: s.ana.id } })).toBe(0);
+    const mine = await prisma.auditLog.findMany({ where: { clanId: s.guild.id, userId: g.id } });
+    expect(mine).toHaveLength(5);
+    expect(mine.every((a) => a.details === null)).toBe(true);
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { clanId: s.guild.id, userId: s.bea.id } })).details).toEqual({ notes: "nota de Bea" });
   });
 
-  it("reutiliza el mismo «usuario eliminado» en cada borrado y nunca lo borra a él", async () => {
-    const { deleteAccount, DELETED_USER_DISCORD_ID } = await import("../../scripts/delete-account");
-    await deleteAccount(prisma, (await scenario()).ana.id);
-    await deleteAccount(prisma, (await scenario()).ana.id);
-    expect(await prisma.user.count({ where: { discordId: DELETED_USER_DISCORD_ID } })).toBe(1);
-    const ghost = await prisma.user.findUniqueOrThrow({ where: { discordId: DELETED_USER_DISCORD_ID } });
-    await expect(deleteAccount(prisma, ghost.id)).rejects.toThrow();
+  it("borra los enlaces que creó y las membresías que nacieron de ellos; el clan de Discord sigue, a nombre de «usuario eliminado»", async () => {
+    const s = await scenario(prisma);
+    const carl = await discordUser(prisma, "carl");
+    const link = await joinByLink(prisma, s.guild.id, s.ana.id, carl.id);
+    const r = await erase(s.ana.id);
+    expect(r.summary.shareLinks).toBe(1);
+    expect(await prisma.mapShare.findUnique({ where: { id: link.id } })).toBeNull();
+    expect(await prisma.mapShare.count({ where: { createdById: s.ana.id } })).toBe(0);
+    expect(await prisma.clanMember.count({ where: { userId: carl.id, clanId: s.guild.id } })).toBe(0);
+    expect((await prisma.clan.findUniqueOrThrow({ where: { id: s.guild.id } })).createdById).toBe((await ghost()).id);
+    expect(await prisma.clanMember.count({ where: { userId: s.bea.id, clanId: s.guild.id } })).toBe(1);
+  });
+
+  it("el resumen cuenta lo hecho y coincide con la simulación, que no toca nada", async () => {
+    const s = await scenario(prisma);
+    const plan = await del.planDeletion(prisma, s.ana.id);
+    expect(await prisma.user.findUnique({ where: { id: s.ana.id } })).not.toBeNull();
+    expect((await routeOf(s.bNoted.id)).notes).toBe("cuidado con el gank");
+    expect(plan.discordClanIds).toEqual([s.guild.id]);
+    const r = await erase(s.ana.id);
+    expect(r.summary).toEqual(plan.summary);
+    expect(r.summary).toEqual({
+      personalMaps: 1, personalMapRoutes: 1, routesTrashed: 2, hopsTrashed: 4, routeNotesCleared: 1, hopNotesCleared: 1,
+      anchorNotesCleared: 1, disabledByCleared: 1, statusSetByCleared: 1, auditLines: 5, shareLinks: 0, discordClans: 1, devices: 1, memberships: 3,
+    });
+  });
+
+  it("el sello de sincronización queda por delante del commit", async () => {
+    const s = await scenario(prisma);
+    const r = await erase(s.ana.id);
+    const after = Date.now();
+    expect(r.stamp.getTime()).toBeGreaterThan(after);
+    const touched = [await routeOf(s.aInGuild.id), await routeOf(s.aInBeaMap.id), await routeOf(s.bNoted.id)];
+    for (const t of touched) expect(t.updatedAt.getTime()).toBeGreaterThanOrEqual(after);
+    for (const h of [...touched[0].hops, ...touched[1].hops, touched[2].hops[0]]) expect(h.updatedAt.getTime()).toBeGreaterThanOrEqual(after);
+    expect((await routeOf(s.bOwn.id)).updatedAt.getTime()).toBeLessThan(after);
+    expect([...r.touched.routeIds].sort()).toEqual([s.aInGuild.id, s.aInBeaMap.id, s.bNoted.id].sort());
+  });
+
+  it("reutiliza el mismo «usuario eliminado», nunca lo borra a él y avisa si la cuenta no existe", async () => {
+    await erase((await scenario(prisma)).ana.id);
+    await erase((await scenario(prisma)).ana.id);
+    expect(await prisma.user.count({ where: { discordId: ghostMod.DELETED_USER_DISCORD_ID } })).toBe(1);
+    await expect(erase((await ghost()).id)).rejects.toThrow();
+    await expect(erase("cnoexiste000000000000000000")).rejects.toBeInstanceOf(del.AccountNotFoundError);
+    expect(await prisma.user.count({ where: { discordId: ghostMod.DELETED_USER_DISCORD_ID } })).toBe(1);
   });
 });
