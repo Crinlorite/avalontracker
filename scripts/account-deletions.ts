@@ -10,11 +10,12 @@
 //   npx tsx scripts/account-deletions.ts create --via email --stdin   (usuario, remitente y día, una línea cada uno)
 //   npx tsx scripts/account-deletions.ts create --user <id de cuenta> --via restore
 //   npx tsx scripts/account-deletions.ts done [--json]           borrados hechos con su cuenta (menos de 7 meses)
-//   npx tsx scripts/account-deletions.ts email <id>              dirección y plantillas para avisar por correo
+//   npx tsx scripts/account-deletions.ts email <id>              acuse de una solicitud por correo (dirección y plantilla)
 //
 // Dentro del contenedor, con su DATABASE_URL. La salida son identificadores,
-// fechas y recuentos: nunca nombres de mapas ni textos del usuario. Del usuario
-// de Discord, solo el @usuario saneado. Códigos de salida: 0 hecho, 1 fallo
+// fechas y recuentos: nunca nombres de mapas ni textos del usuario, ni su @usuario.
+// La dirección de correo y sus plantillas van solo detrás de la línea @@CORREO@@,
+// para que quien lo lance las guarde aparte. Códigos de salida: 0 hecho, 1 fallo
 // inesperado, 2 uso incorrecto o petición rechazada (nada cambiado).
 //
 // Imports relativos (no alias «@/»): en la imagen tsx no resuelve los paths de tsconfig.
@@ -32,7 +33,6 @@ import { NotPendingError, runDeletionRequest } from "../src/lib/account-deletion
 type Io = { out(line: string): void; err(line: string): void; readStdin?: () => Promise<string> };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const USERNAME_RE = /^[a-z0-9_.]{2,32}$/;
 const FAKE_EMAIL = /@(discord\.local|guest\.invalid|avalontracker\.invalid)$/i;
 
 class UsageError extends Error {}
@@ -43,15 +43,19 @@ const esDate = (day: string) => day.split("-").reverse().join("/"); // AAAA-MM-D
 const isRealEmail = (email: string) => !FAKE_EMAIL.test(email);
 const code = (requestId: string) => requestId.slice(-8);
 
-type Owner = { exists: boolean; isGuest: boolean; username: string | null; email: string | null };
+type Owner = { exists: boolean; isGuest: boolean; email: string | null };
 
 async function ownerOf(prisma: PrismaClient, r: AccountDeletionRequest): Promise<Owner> {
-  const u = r.userId ? await prisma.user.findUnique({ where: { id: r.userId }, select: { isGuest: true, discordUsername: true, email: true } }) : null;
-  if (!u) return { exists: false, isGuest: r.isGuest, username: null, email: null };
-  return { exists: true, isGuest: u.isGuest, username: !u.isGuest && USERNAME_RE.test(u.discordUsername) ? u.discordUsername : null, email: u.email };
+  const u = r.userId ? await prisma.user.findUnique({ where: { id: r.userId }, select: { isGuest: true, email: true } }) : null;
+  if (!u) return { exists: false, isGuest: r.isGuest, email: null };
+  return { exists: true, isGuest: u.isGuest, email: u.email };
 }
 // De quién es: el «sí» se da delante de esto. Nunca texto libre del usuario.
-const who = (o: Owner) => (o.isGuest ? "invitado" : o.username ? `@${o.username}` : "cuenta de Discord");
+// Sin datos de la persona: lo que imprime este script lo ve la sesión que lo lanza (decidido el 1-dic).
+const who = (o: Owner) => (o.isGuest ? "invitado" : "cuenta de Discord");
+// Lo que va detrás de esta línea (la dirección y las plantillas de correo) no se enseña: el lanzador lo guarda en un
+// fichero que solo lee root y que se borra solo.
+const PRIVATE_MARK = "@@CORREO@@";
 
 function summaryLines(s: DeletionSummary): string[] {
   return [
@@ -91,7 +95,7 @@ async function list(prisma: PrismaClient, io: Io, json: boolean) {
     io.out(JSON.stringify({
       generatedAt: new Date().toISOString(),
       requests: items.map(({ r, o }) => ({
-        id: r.id, userId: r.userId, isGuest: o.isGuest, username: o.username, accountExists: o.exists, via: r.via,
+        id: r.id, userId: r.userId, isGuest: o.isGuest, accountExists: o.exists, via: r.via,
         requestedAt: r.requestedAt.toISOString(), deadline: r.deadline.toISOString(), deviceSince: r.deviceSince?.toISOString() ?? null,
       })),
     }));
@@ -141,6 +145,16 @@ async function runOne(prisma: PrismaClient, io: Io, id: string, confirm: string 
   io.out(`era de: ${who(o)} · vía ${r.via}`);
   if (out.summary) for (const l of summaryLines(out.summary)) io.out(l);
   else io.out("La cuenta ya no existía: no había nada que borrar.");
+  // «Hecho» solo lo dice el servidor: la plantilla de «cuenta borrada» sale aquí, al cerrar como DONE, con su fecha.
+  if (out.status === "DONE" && !o.isGuest && o.email && isRealEmail(o.email)) {
+    const closed = await prisma.accountDeletionRequest.findUnique({ where: { id }, select: { closedAt: true } });
+    io.out(PRIVATE_MARK);
+    io.out(`Para: ${o.email}`);
+    io.out("");
+    io.out("CUENTA BORRADA (mandar hoy a esa dirección):");
+    io.out("");
+    for (const l of deletedTemplate(madridDay(closed?.closedAt ?? new Date()))) io.out(l);
+  }
 }
 
 function checkSender(from: string) {
@@ -239,18 +253,14 @@ async function email(prisma: PrismaClient, io: Io, id: string) {
   const r = await findRequest(prisma, id);
   if (r.status !== "PENDING") throw new UsageError("la solicitud no está pendiente");
   const o = await ownerOf(prisma, r);
+  if (r.via !== "email") throw new UsageError("email solo saca el acuse de una solicitud por correo; la plantilla de «cuenta borrada» la da run al terminar");
   if (!o.exists || o.isGuest || !o.email || !isRealEmail(o.email)) throw new UsageError("la cuenta no tiene un correo real");
+  io.out(PRIVATE_MARK);
   io.out(`Para: ${o.email}`);
-  if (r.via === "email") {
-    io.out("");
-    io.out("ACUSE (mandar hoy a la dirección de la cuenta, nunca al remitente ni a un «Responder a»):");
-    io.out("");
-    for (const l of ackTemplate(madridDay(r.deadline), code(r.id))) io.out(l);
-  }
   io.out("");
-  io.out("CUENTA BORRADA (mandar DESPUÉS de «run», no antes):");
+  io.out("ACUSE (mandar hoy a la dirección de la cuenta, nunca al remitente ni a un «Responder a»):");
   io.out("");
-  for (const l of deletedTemplate(madridDay(new Date()))) io.out(l);
+  for (const l of ackTemplate(madridDay(r.deadline), code(r.id))) io.out(l);
 }
 
 export async function main(argv: string[], io: Io, prisma: PrismaClient): Promise<number> {

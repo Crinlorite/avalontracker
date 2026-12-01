@@ -31,7 +31,7 @@ async function runIn(input: string, ...argv: string[]) { // lo mismo, con lo que
 }
 const pending = async (userId: string, via: "app" | "web" = "app") => (await reqs.createDeletionRequest(prisma, { userId, via })).request;
 const rowOf = (id: string) => prisma.accountDeletionRequest.findUniqueOrThrow({ where: { id } });
-type Listed = { id: string; userId: string; isGuest: boolean; username: string | null; via: string };
+type Listed = { id: string; userId: string; isGuest: boolean; via: string };
 
 describe("account-deletions", () => {
   it("run sin --confirm, con otro id o con un id mal formado no hace nada", async () => {
@@ -47,7 +47,8 @@ describe("account-deletions", () => {
     const s = await scenario(prisma); const r = await pending(s.ana.id);
     const { code, out } = await run("show", r.id);
     expect(code).toBe(0);
-    expect(out).toContain(`@${s.ana.discordUsername}`); // de quién es: el «sí» se da delante de esta salida
+    // De quién es, sin datos de la persona (decidido el 1-dic: no llegan a la sesión que la ejecuta).
+    expect(out).toContain("cuenta de Discord"); expect(out).not.toContain(s.ana.discordUsername);
     expect(out).toContain("correo real: sí"); expect(out).toContain("a la papelera: 2"); expect(out).toContain(s.guild.id);
     expect(out).toContain(`run ${r.id} --confirm ${r.id}`);
     for (const secret of ["ana visible", s.guild.name, "ruta de Ana", "cuidado con el gank", s.ana.email]) expect(out).not.toContain(secret);
@@ -65,8 +66,18 @@ describe("account-deletions", () => {
     const s = await scenario(prisma); const r = await pending(s.ana.id);
     const { code, out } = await run("run", r.id, "--confirm", r.id);
     expect(code).toBe(0); expect(out).toContain("DONE"); expect(out).toContain("a la papelera: 2");
-    expect(out).toContain(`@${s.ana.discordUsername}`);
-    for (const secret of ["ana visible", s.guild.name, "ruta de Ana", s.ana.email]) expect(out).not.toContain(secret);
+    // Lo que ve la sesión (antes de la marca): de quién era sin datos de la persona. Lo de después, el lanzador lo
+    // guarda en un fichero que solo lee root (decidido el 1-dic).
+    const [visible, mail] = out.split("@@CORREO@@\n");
+    expect(visible).toContain("era de: cuenta de Discord");
+    for (const secret of ["ana visible", s.guild.name, "ruta de Ana", s.ana.email, s.ana.discordUsername]) expect(visible).not.toContain(secret);
+    // «Hecho» solo lo dice el servidor: la plantilla de «cuenta borrada» sale de run, al cerrar como DONE, con su fecha.
+    expect(mail).toContain(`Para: ${s.ana.email}`);
+    expect(mail).toContain("Tu cuenta de Avalon Tracker se borró el"); expect(mail).toContain("Your Avalon Tracker account was deleted on");
+    const closedAt = (await rowOf(r.id)).closedAt!;
+    const madrid = (f: string) => new Intl.DateTimeFormat(f, { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric" }).format(closedAt);
+    expect(mail).toContain(`se borró el ${madrid("es-ES")}, como pediste`); expect(mail).toContain(`was deleted on ${madrid("en-CA")}, as you requested`);
+    expect(mail).toContain("/legal/privacy#borrar-cuenta");
     expect(await prisma.user.findUnique({ where: { id: s.ana.id } })).toBeNull();
     expect((await rowOf(r.id)).status).toBe("DONE");
     expect((await run("run", r.id, "--confirm", r.id)).code).toBe(2); // ya cerrada
@@ -80,7 +91,7 @@ describe("account-deletions", () => {
     expect(code).toBe(0); expect(out).toContain("GONE"); expect((await rowOf(r.id)).status).toBe("GONE");
   });
 
-  it("list --json: solo las pendientes, una línea de JSON, con el usuario saneado", async () => {
+  it("list --json: solo las pendientes, una línea de JSON, sin el usuario", async () => {
     const before: string[] = JSON.parse((await run("list", "--json")).out).requests.map((x: Listed) => x.id);
     const s = await scenario(prisma); const g = await guest.createGuestUser();
     const odd = await prisma.user.create({ data: { discordId: "740000000000000001", discordUsername: "Mal\u001b[31m\nnombre", email: "raro@x.test" } });
@@ -94,9 +105,10 @@ describe("account-deletions", () => {
     expect(mine.map((x) => x.id).sort()).toEqual([ra.id, rg.id, ro.id].sort());
     expect(mine.map((x) => x.id)).not.toContain(closed.id);
     const by = (id: string) => mine.find((x) => x.id === id);
-    expect(by(ra.id)).toEqual({ id: ra.id, userId: s.ana.id, isGuest: false, username: s.ana.discordUsername, accountExists: true, via: "app", requestedAt: ra.requestedAt.toISOString(), deadline: ra.deadline.toISOString(), deviceSince: null });
-    expect(by(rg.id)).toMatchObject({ userId: g.id, isGuest: true, username: null, via: "web" });
-    expect(by(ro.id)).toMatchObject({ isGuest: false, username: null });
+    expect(by(ra.id)).toEqual({ id: ra.id, userId: s.ana.id, isGuest: false, accountExists: true, via: "app", requestedAt: ra.requestedAt.toISOString(), deadline: ra.deadline.toISOString(), deviceSince: null });
+    expect(by(rg.id)).toMatchObject({ userId: g.id, isGuest: true, via: "web" });
+    expect(by(ro.id)).toMatchObject({ isGuest: false });
+    expect(out).not.toContain(s.ana.discordUsername); expect(out).not.toContain("username");
     const human = (await run("list")).out;
     expect(human).toContain(ra.id); expect(human).not.toContain("\u001b"); expect(human).not.toContain("[31m");
     const shownOdd = (await run("show", ro.id)).out; // un usuario raro tampoco llega a la terminal por «show»
@@ -163,17 +175,20 @@ describe("account-deletions", () => {
     expect((await run("create", "--user", s.ana.id, "--via", "email", "--from", s.ana.email)).code).toBe(0);
     const row = await prisma.accountDeletionRequest.findFirstOrThrow({ where: { userId: s.ana.id } });
     const code = row.id.slice(-8); // el código del acuse: los 8 últimos caracteres del id
-    const mail = (await run("email", row.id)).out;
+    const out = (await run("email", row.id)).out;
+    expect(out.split("@@CORREO@@\n")[0]).not.toContain(s.ana.email);
+    const mail = out.split("@@CORREO@@\n")[1];
+    expect(mail).toContain(`Para: ${s.ana.email}`);
     expect(mail).toContain("ACUSE (mandar hoy a la dirección de la cuenta");
+    expect(mail).not.toContain("Tu cuenta de Avalon Tracker se borró el"); // la de «cuenta borrada» solo sale de run
     expect(mail).toContain("Hemos recibido por correo una solicitud de borrado"); expect(mail).toContain("We have received by email a request to delete");
-    expect(mail.indexOf("ACUSE")).toBeLessThan(mail.indexOf("Tu cuenta de Avalon Tracker se borró el"));
-    const acuse = mail.slice(mail.indexOf("ACUSE"), mail.indexOf("Tu cuenta de Avalon Tracker se borró el"));
+    const acuse = mail.slice(mail.indexOf("ACUSE"));
     expect(acuse).toContain(`responde a este correo con este código: ${code}`); expect(acuse).toContain(`reply to this email with this code: ${code}`);
     expect(acuse).toMatch(/como muy tarde el \d{2}\/\d{2}\/\d{4}\./); expect(acuse).toMatch(/by \d{4}-\d{2}-\d{2} at the latest/); // dd/mm/aaaa en español, aaaa-mm-dd en inglés
     const shown = (await run("show", row.id)).out;
     expect(shown).toContain("AVISO: solicitud por correo"); expect(shown).toContain(`citando el código ${code}`); expect(shown).toContain(`no fue él, cancel ${row.id}`);
     const other = await scenario(prisma); const r2 = await pending(other.ana.id);
-    expect((await run("email", r2.id)).out).not.toContain("ACUSE");
+    expect((await run("email", r2.id)).code).toBe(2); // email solo es para el acuse de las solicitudes por correo
     expect((await run("show", r2.id)).out).not.toContain("solicitud por correo");
   });
 
@@ -193,19 +208,20 @@ describe("account-deletions", () => {
     expect(JSON.parse(out).done).toContainEqual({ id: r.id, userId: s.ana.id, closedAt: (await rowOf(r.id)).closedAt!.toISOString() });
   });
 
-  it("email: dirección y plantilla en español e inglés, solo con correo real y solicitud pendiente", async () => {
+  it("email: solo para el acuse de una solicitud por correo pendiente; la de «cuenta borrada» no sale antes de run", async () => {
     const s = await scenario(prisma); const r = await pending(s.ana.id);
-    const { code, out } = await run("email", r.id);
-    expect(code).toBe(0);
-    expect(out).toContain(`Para: ${s.ana.email}`);
-    expect(out).toContain("Tu cuenta de Avalon Tracker se borró el"); expect(out).toContain("Your Avalon Tracker account was deleted on");
-    expect(out).toMatch(/se borró el \d{2}\/\d{2}\/\d{4}, como pediste/); expect(out).toMatch(/was deleted on \d{4}-\d{2}-\d{2}, as you requested/); // dd/mm/aaaa en español, aaaa-mm-dd en inglés
-    expect(out).toContain("/legal/privacy#borrar-cuenta");
-    const r2 = await pending(s.bea.id);
-    expect((await run("email", r2.id)).code).toBe(2); // sin correo real
+    expect((await run("email", r.id)).code).toBe(2);                       // por la app: no hay acuse
     const g = await guest.createGuestUser(); const r3 = await pending(g.id);
     expect((await run("email", r3.id)).code).toBe(2);
-    await run("run", r.id, "--confirm", r.id);
-    expect((await run("email", r.id)).code).toBe(2);  // ya no está pendiente
+    expect((await run("create", "--user", s.bea.id, "--via", "email", "--from", "x@y.test")).code).toBe(2); // sin correo real
+  });
+
+  it("run de una cuenta sin correo real o de invitado no saca la marca ni ninguna plantilla", async () => {
+    const s = await scenario(prisma); const r = await pending(s.bea.id);
+    const out = (await run("run", r.id, "--confirm", r.id)).out;
+    expect(out).toContain("DONE"); expect(out).not.toContain("@@CORREO@@"); expect(out).not.toContain("Para:");
+    const g = await guest.createGuestUser(); const r3 = await pending(g.id);
+    const og = (await run("run", r3.id, "--confirm", r3.id)).out;
+    expect(og).toContain("era de: invitado"); expect(og).not.toContain("@@CORREO@@");
   });
 });
