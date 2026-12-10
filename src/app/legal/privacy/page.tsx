@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-const UPDATED_ISO = "2026-12-01";
+const UPDATED_ISO = "2026-12-10";
 
 export default function PrivacyPolicyPage() {
   const { lang } = useLanguage();
@@ -22,12 +22,15 @@ export default function PrivacyPolicyPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Privacidad" updated="Actualizado: 01/12/2026">
+    <LegalPage title="Política de Privacidad" updated="Actualizado: 10/12/2026">
       <h2>👤 Responsable del tratamiento</h2>
       <p>
-        Avalon Tracker es un proyecto operado por <strong>Crintech Studios</strong>. Para consultas
-        relacionadas con privacidad, datos personales o ejercer tus derechos, escribe a{" "}
-        <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
+        El responsable del tratamiento es <strong>Cristobal Ruiz Lorite</strong>, trabajador
+        autónomo, que opera Avalon Tracker con el nombre comercial <strong>Crintech Studios</strong>.
+        Para consultas sobre privacidad o datos personales, o para ejercer tus derechos, escribe a{" "}
+        <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. El resto de sus datos de
+        identificación están en el <Link href="/legal/aviso-legal">Aviso legal</Link>, y las
+        condiciones de uso, en los <Link href="/legal/terms">Términos del servicio</Link>.
       </p>
 
       <h2>📦 Qué datos recogemos</h2>
@@ -69,6 +72,12 @@ function Spanish() {
         Discord; los enlaces y códigos QR para compartir llevan la ruta dentro del propio enlace. Las
         fichas de zona piden los precios públicos de mercado (Albion Online Data Project) a
         avalontracker.app sin enviar datos tuyos.
+      </p>
+      <p>
+        <strong>Formulario de sugerencias</strong>: si nos escribes desde la página de{" "}
+        <Link href="/feedback">sugerencias</Link>, recogemos tu mensaje y, si los pones, tu correo y
+        tu usuario de Discord (los dos son opcionales). Los enviamos a Vigil Bot, nuestro servicio de
+        soporte, que abre un tique en nuestro servidor de Discord para atenderte.
       </p>
       <p>
         <strong>No recogemos</strong>: IP persistente, datos de pago, datos de juego de Albion Online
@@ -143,6 +152,15 @@ function Spanish() {
         </li>
         <li>
           <strong>Rutas y logs</strong>: mientras el clan al que pertenecen exista.
+        </li>
+        <li>
+          <strong>Rutas y saltos que borras</strong>: pasan 7 días en la papelera, donde se pueden
+          recuperar, y después se eliminan del todo.
+        </li>
+        <li>
+          <strong>Mensajes del formulario de sugerencias</strong>: mientras haga falta para
+          atenderte; puedes pedirnos que los borremos en{" "}
+          <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
         </li>
         <li>
           <strong>Audit log</strong>: mientras el clan exista. Al borrarse un clan se eliminan
@@ -255,7 +273,9 @@ function Spanish() {
 
       <h2>🍪 Cookies</h2>
       <p>
-        Usamos una única cookie técnica de sesión (NextAuth) para mantenerte logueado. Ver detalle en{" "}
+        Solo usamos cookies técnicas: la de sesión (NextAuth), que te mantiene dentro, y otras de vida
+        corta durante el login con Discord o al guardar con Discord los mapas de invitado. Ver detalle
+        en{" "}
         <Link href="/legal/cookies">Política de cookies</Link>.
       </p>
 
@@ -283,12 +303,16 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-01">
+    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-10">
       <h2>👤 Data controller</h2>
       <p>
-        Avalon Tracker is operated by <strong>Crintech Studios</strong>. For privacy questions,
-        personal data queries, or to exercise your rights, contact{" "}
-        <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
+        The data controller is <strong>Cristobal Ruiz Lorite</strong>, a self-employed individual who
+        runs Avalon Tracker under the trade name <strong>Crintech Studios</strong>. For privacy or
+        personal data questions, or to exercise your rights, contact{" "}
+        <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. The rest of the
+        controller&apos;s identification details are in the{" "}
+        <Link href="/legal/aviso-legal">Legal notice</Link>, and the terms of use are in the{" "}
+        <Link href="/legal/terms">Terms of service</Link>.
       </p>
 
       <h2>📦 What we collect</h2>
@@ -329,6 +353,12 @@ function English() {
         webhook, the routes you choose to send go to that Discord channel; share links and QR codes
         carry the route inside the link. Zone pages fetch public market prices (Albion Online Data
         Project) from avalontracker.app without sending any of your data.
+      </p>
+      <p>
+        <strong>Feedback form</strong>: if you write to us from the{" "}
+        <Link href="/feedback">feedback</Link> page, we collect your message and, if you add them,
+        your email and your Discord username (both optional). We send them to Vigil Bot, our support
+        service, which opens a ticket on our Discord server so we can help you.
       </p>
       <p>
         <strong>We do not collect</strong>: persistent IP, payment data, in-game Albion data beyond
@@ -403,6 +433,14 @@ function English() {
         </li>
         <li>
           <strong>Routes and logs</strong>: while the clan they belong to exists.
+        </li>
+        <li>
+          <strong>Routes and hops you delete</strong>: they stay in the trash for 7 days, where they
+          can be restored, and are then permanently deleted.
+        </li>
+        <li>
+          <strong>Feedback form messages</strong>: for as long as needed to help you; you can ask us
+          to delete them at <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
         </li>
         <li>
           <strong>Audit log</strong>: while the clan exists. When a clan is deleted, its logs are
@@ -515,7 +553,9 @@ function English() {
 
       <h2>🍪 Cookies</h2>
       <p>
-        We use a single technical session cookie (NextAuth) to keep you logged in. Full detail in the{" "}
+        We only use technical cookies: the session cookie (NextAuth), which keeps you signed in, and
+        other short-lived ones during the Discord login or when you keep a guest&apos;s maps with
+        Discord. Full detail in the{" "}
         <Link href="/legal/cookies">Cookie Policy</Link>.
       </p>
 

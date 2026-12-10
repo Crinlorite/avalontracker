@@ -11,7 +11,7 @@ export default function CookiesPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Cookies" updated="Actualizado: 26/09/2026">
+    <LegalPage title="Política de Cookies" updated="Actualizado: 10/12/2026">
       <h2>🍪 Qué son las cookies</h2>
       <p>
         Una cookie es un pequeño archivo de texto que un sitio web guarda en tu navegador. Las hay
@@ -47,7 +47,7 @@ function Spanish() {
         </li>
       </ul>
       <p>
-        Esta cookie es <strong>necesaria</strong>: sin ella no puedes estar logueado. No requiere
+        Estas cookies son <strong>necesarias</strong>: sin ellas no puedes entrar. No requieren
         consentimiento explícito bajo el artículo 22.2 de la LSSI-CE (cookies técnicas necesarias
         para la prestación del servicio solicitado por el usuario).
       </p>
@@ -72,17 +72,29 @@ function Spanish() {
         </li>
         <li>
           <strong>Bloquear cookies de primera parte</strong> — posible en tu navegador, pero entonces
-          no podrás usar el servicio (no hay login alternativo).
+          no podrás entrar con Discord ni usar un mapa como invitado, porque los dos van con la cookie
+          de sesión. Las páginas públicas (zonas, salidas y precios) siguen funcionando.
         </li>
       </ul>
 
       <h2>💾 localStorage</h2>
       <p>
-        Además de la cookie de sesión, guardamos en el <code>localStorage</code> de tu navegador una
-        única preferencia: tu idioma seleccionado (ES o EN) bajo la clave{" "}
-        <code>avalon-lang</code>. Esto no es una cookie técnicamente, no se envía al servidor, y
-        queda en tu dispositivo hasta que borres los datos del sitio.
+        Además de las cookies, la web guarda tres preferencias en el <code>localStorage</code> de tu
+        navegador. No son cookies: el navegador no las manda solas al servidor, y se quedan en tu
+        dispositivo hasta que borres los datos del sitio.
       </p>
+      <ul>
+        <li>
+          <code>avalon-lang</code>: el idioma que eliges.
+        </li>
+        <li>
+          <code>at.server</code>: el servidor del juego que eliges para ver los precios de mercado.
+        </li>
+        <li>
+          <code>avalon-tracker:layout:v2:…</code>: dónde quedan las zonas en el mapa de cada clan que
+          abres, para que no se recoloquen cada vez.
+        </li>
+      </ul>
 
       <h2>🔄 Cambios</h2>
       <p>
@@ -100,7 +112,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Cookie Policy" updated="Last updated: 2026-09-26">
+    <LegalPage title="Cookie Policy" updated="Last updated: 2026-12-10">
       <h2>🍪 What cookies are</h2>
       <p>
         A cookie is a small text file a website stores in your browser. Some are technical
@@ -135,8 +147,8 @@ function English() {
         </li>
       </ul>
       <p>
-        This cookie is <strong>strictly necessary</strong>: without it you cannot stay logged in. It
-        does not require explicit consent under Spanish LSSI-CE article 22.2 (technical cookies
+        These cookies are <strong>strictly necessary</strong>: without them you cannot sign in. They
+        do not require explicit consent under Spanish LSSI-CE article 22.2 (technical cookies
         necessary for the service requested by the user).
       </p>
 
@@ -159,18 +171,30 @@ function English() {
           to signing out.
         </li>
         <li>
-          <strong>Block first-party cookies</strong> — possible in your browser, but then you can&apos;t
-          use the service (there is no alternative login).
+          <strong>Block first-party cookies</strong> — possible in your browser, but then you
+          can&apos;t sign in with Discord or use a map as a guest, because both rely on the session
+          cookie. The public pages (zones, exits and prices) keep working.
         </li>
       </ul>
 
       <h2>💾 localStorage</h2>
       <p>
-        Besides the session cookie, we store a single preference in your browser&apos;s{" "}
-        <code>localStorage</code>: your selected language (ES or EN) under the key{" "}
-        <code>avalon-lang</code>. This is not technically a cookie, it is never sent to the server,
-        and persists until you clear site data.
+        Besides cookies, the site stores three preferences in your browser&apos;s{" "}
+        <code>localStorage</code>. They are not cookies: your browser does not send them to the server
+        on its own, and they stay on your device until you clear the site&apos;s data.
       </p>
+      <ul>
+        <li>
+          <code>avalon-lang</code>: the language you choose.
+        </li>
+        <li>
+          <code>at.server</code>: the game server you choose for market prices.
+        </li>
+        <li>
+          <code>avalon-tracker:layout:v2:…</code>: where the zones sit on the map of each clan you
+          open, so they don&apos;t rearrange every time.
+        </li>
+      </ul>
 
       <h2>🔄 Changes</h2>
       <p>
