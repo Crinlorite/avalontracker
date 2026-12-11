@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-const UPDATED_ISO = "2026-12-10";
+const UPDATED_ISO = "2026-12-11";
 
 export default function PrivacyPolicyPage() {
   const { lang } = useLanguage();
@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Privacidad" updated="Actualizado: 10/12/2026">
+    <LegalPage title="Política de Privacidad" updated="Actualizado: 11/12/2026">
       <h2>👤 Responsable del tratamiento</h2>
       <p>
         El responsable del tratamiento es <strong>Cristobal Ruiz Lorite</strong>, trabajador
@@ -303,7 +303,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-10">
+    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-11">
       <h2>👤 Data controller</h2>
       <p>
         The data controller is <strong>Cristobal Ruiz Lorite</strong>, a self-employed individual who

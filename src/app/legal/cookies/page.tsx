@@ -11,7 +11,7 @@ export default function CookiesPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Cookies" updated="Actualizado: 10/12/2026">
+    <LegalPage title="Política de Cookies" updated="Actualizado: 11/12/2026">
       <h2>🍪 Qué son las cookies</h2>
       <p>
         Una cookie es un pequeño archivo de texto que un sitio web guarda en tu navegador. Las hay
@@ -112,7 +112,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Cookie Policy" updated="Last updated: 2026-12-10">
+    <LegalPage title="Cookie Policy" updated="Last updated: 2026-12-11">
       <h2>🍪 What cookies are</h2>
       <p>
         A cookie is a small text file a website stores in your browser. Some are technical
