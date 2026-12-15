@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DevicesPanel } from "@/components/profile/DevicesPanel";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
+import { KOFI_URL } from "@/lib/support";
 
 export default function ProfilePage() {
   const { me, mutate } = useMe();
@@ -82,6 +83,23 @@ export default function ProfilePage() {
       <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-6">
         <h2 className="mb-2 text-lg font-semibold text-white">{t("devices.title")}</h2>
         <DevicesPanel />
+      </section>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-6">
+        <h2 className="mb-3 text-lg font-semibold text-white">{t("support.title")}</h2>
+        <a
+          href={KOFI_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-3 rounded-lg border border-slate-700 bg-slate-950/60 px-4 py-3 transition-colors hover:border-amber-500/60 hover:bg-slate-900"
+        >
+          <span aria-hidden className="text-2xl">☕</span>
+          <span className="flex-1">
+            <span className="block font-semibold text-white">{t("support.kofi")}</span>
+            <span className="block text-sm text-slate-400">{t("support.kofiDesc")}</span>
+          </span>
+          <span aria-hidden className="text-slate-500">↗</span>
+        </a>
       </section>
 
       <DeleteAccountSection isGuest={me.isGuest} username={me.discordUsername} />

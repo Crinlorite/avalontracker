@@ -71,6 +71,10 @@ export default async function AuthLayout({
                 Crintech Studios
               </a>
             </p>
+            <p className="mt-2">
+              Albion Online es una marca de Sandbox Interactive GmbH. Avalon Tracker es una herramienta de fans sin
+              afiliación oficial.
+            </p>
           </footer>
         </main>
       </div>
