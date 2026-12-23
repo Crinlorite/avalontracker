@@ -41,8 +41,8 @@ export async function POST(req: Request, { params }: Ctx) {
   const parsed = pushSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return apiError("VALIDATION_ERROR", 400, "Lote inválido", { issues: parsed.error.issues });
   try {
-    // Quien puede ver no recibe un 403 por subir: la app 2.0.0 se quedaría sin
-    // sincronizar para siempre. applyChanges le rechaza cada fila con la del servidor.
+    // Basta con poder ver el mapa: applyChanges decide fila a fila según el rol y
+    // devuelve la del servidor en lo que no se puede cambiar.
     const { role } = await requireRole(me.userId, id, "VIEWER", "GET");
     if (hasMinRole(role, "CONTRIBUTOR")) await requireRole(me.userId, id, "CONTRIBUTOR", "WRITE");
     await touchGuest(me.userId);

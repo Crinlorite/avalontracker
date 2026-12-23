@@ -75,9 +75,9 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   const hop = await prisma.routeHop.findFirst({ where: { id: hopIdInt, routeId }, include: { route: true } });
   if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null || hop.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
 
-  // A la papelera, no fuera: la app solo se entera de lo que baja, y una fila que
-  // desaparece no baja. Si era el último salto vivo, la ruta entera va detrás
-  // (mismo instante), como al borrar por saltos desde la lista.
+  // A la papelera (7 días), como al borrar por saltos desde la lista: así el
+  // borrado se sincroniza con la app. Con el último salto vivo va también la
+  // ruta entera, en el mismo instante.
   const now = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.routeHop.update({ where: { id: hopIdInt }, data: { deletedAt: now } });

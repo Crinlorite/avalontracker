@@ -22,7 +22,7 @@ type RouteParams = { params: Promise<{ clanId: string; routeId: string }> };
 //   - append (default): los hops del source se añaden al final de los de target.
 //   - prepend: los hops del source se insertan al principio.
 // Tras la fusión, la ruta source queda en la papelera, con una lápida por cada
-// salto movido: así la app se entera y una edición vieja no la devuelve.
+// salto movido, para que la fusión se sincronice con la app.
 // Si los extremos no encajan (cadena rota), requiere allowBrokenChain=true.
 export async function POST(request: Request, { params }: RouteParams) {
   const session = await auth();

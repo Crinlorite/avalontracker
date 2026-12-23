@@ -1,5 +1,5 @@
-// Lo que se borra en la web deja lápida: la app se entera al bajar y no puede devolverlo al subir.
-// Y quien solo puede ver recibe la fila del servidor en vez de un 403 que le corta la sincronización.
+// Sincronización de los borrados de la web (salto a salto y al fusionar rutas) y reparto de permisos al subir:
+// lo que el rol no permite se responde con la fila del servidor.
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startTestDb } from "./setup";
 import { discordUser, personalMap, route, zones } from "./deletion-fixtures";
@@ -51,7 +51,7 @@ const edit = (h: Hop) => ({ routeId: h.routeId, fromZone: h.fromZone, toZone: h.
 const liveEdges = async (clanId: string) => (await prisma.routeHop.findMany({ where: { deletedAt: null, route: { clanId, deletedAt: null } }, include: { fromZone: true, toZone: true }, orderBy: { order: "asc" } })).map((h) => `${h.fromZone.name}>${h.toZone.name}`);
 
 describe("borrar un salto desde el panel", () => {
-  it("baja como borrado, una edición vieja no lo devuelve y sale en la papelera", async () => {
+  it("baja como borrado, una edición anterior se rechaza y sale en la papelera", async () => {
     const { map, phone } = await setup(); const r = await route(prisma, map.id, session.current!.user.id);
     const first = await phone.pull(); const old = first.hops.find((h) => h.fromZone === A)!; await tick();
     const { DELETE, PATCH } = await import("@/app/api/clans/[clanId]/routes/[routeId]/hops/[hopId]/route");
@@ -84,11 +84,11 @@ describe("borrar un salto desde el panel", () => {
 });
 
 describe("fusionar rutas", () => {
-  it("la origen baja como borrada, sus saltos conservan el id y una edición vieja no la devuelve", async () => {
+  it("la origen baja como borrada, sus saltos conservan el id y una edición anterior se rechaza", async () => {
     const { ana, map, phone } = await setup(); const [a, b, c] = await zones(prisma);
     const mk = (from: number, to: number) => prisma.route.create({ data: { clanId: map.id, createdById: ana.id, hops: { create: [{ order: 0, fromZoneId: from, toZoneId: to, portalSize: 7, expiresAt: new Date(inH(3)) }] } }, include: { hops: true } });
     const target = await mk(a.id, b.id); const source = await mk(b.id, c.id);
-    // El destino ya tuvo ese tramo y se borró: su lápida no puede impedir la fusión.
+    // El destino ya tuvo ese tramo y se borró: la fusión lo recupera.
     await prisma.routeHop.create({ data: { routeId: target.id, order: 1, fromZoneId: b.id, toZoneId: c.id, portalSize: 7, expiresAt: new Date(inH(1)), deletedAt: new Date() } });
     const first = await phone.pull(); const oldRoute = first.routes.find((r) => r.id === source.id)!; const oldHop = first.hops.find((h) => h.routeId === source.id)!; await tick();
     const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/merge/route");
@@ -118,7 +118,7 @@ describe("filas que el servidor ya no tiene", () => {
 });
 
 describe("subir sin permiso de edición", () => {
-  it("VIEWER: 200, nada cambia y recibe las filas del servidor; un salto nuevo no se lleva la ruta por delante", async () => {
+  it("VIEWER: 200, nada cambia y recibe las filas del servidor; la ruta se queda como estaba", async () => {
     const { ana, map } = await setup(); const r = await route(prisma, map.id, ana.id, { notes: "original" });
     const { phone } = await member(map.id, "VIEWER"); const p = await phone.pull(); const id = crypto.randomUUID();
     const res = await phone.push({

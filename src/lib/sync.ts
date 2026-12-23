@@ -115,7 +115,7 @@ export async function pullChanges(clanId: string, since: Date | null, limit = PU
 }
 
 // Lápida para un salto que el servidor no tiene (borrado y ya barrido, o que quien
-// sube no puede crear). No es `not_in_map`: con eso la app tira la ruta entera.
+// sube no puede crear). `not_in_map` queda para la ruta entera.
 const missingHop = (h: PushBatch["hops"][number]): HopRow => {
   const now = new Date().toISOString();
   return { id: 0, routeId: h.routeId, fromZone: h.fromZone, toZone: h.toZone, order: h.order, portalSize: h.portalSize, expiresAt: new Date(h.expiresAt).toISOString(), status: h.status ?? "ACTIVE", statusNote: null, deletedAt: now, updatedAt: now };
@@ -123,8 +123,7 @@ const missingHop = (h: PushBatch["hops"][number]): HopRow => {
 
 // `role` es el de quien sube, con el mismo reparto que la web: EDITOR lo puede todo,
 // CONTRIBUTOR crea y edita pero no borra ni restaura, y VIEWER nada. Lo que no puede
-// se rechaza fila a fila con lo que hay en el servidor, y no con un 403: la app deja
-// la fila como estaba y sigue con la bajada.
+// se rechaza fila a fila con lo que hay en el servidor.
 export async function applyChanges(clanId: string, userId: string, batch: PushBatch, role: AppRole): Promise<PushResult> {
   const canWrite = hasMinRole(role, "CONTRIBUTOR");
   const canDelete = hasMinRole(role, "EDITOR");
@@ -150,7 +149,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
     // Una ruta borrada con su cuenta (papelera + fantasma) no vuelve: como si no fuera de este mapa.
     if (existing && (existing.clanId !== clanId || isErasedRoute(existing))) { rejected.push({ key, reason: "not_in_map" }); continue; }
     if (!existing) {
-      // Con base conocida existió y ya no está: crearla devolvería algo borrado.
+      // Con base conocida es la edición de una fila que ya se borró, no un alta.
       if (r.baseUpdatedAt || !canWrite || (r.deletedAt && !canDelete)) { rejected.push({ key, reason: "not_in_map" }); continue; }
       let created;
       try {
