@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/audit";
 import { Prisma, type AppRole } from "@/generated/prisma/client";
 import { isErasedRoute } from "@/lib/account-deletion/ghost";
 import { hasMinRole } from "@/lib/permissions";
+import { isMovedHop, movedHopDeletedAt } from "@/lib/trash";
 
 export const PULL_LIMIT = 500;
 export const PUSH_LIMIT = 200;
@@ -172,6 +173,11 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       rejected.push({ key, reason: "stale", server: routeRow(existing) });
       continue;
     }
+    // Una ruta fusionada en otra no se restaura: sus saltos siguen vivos en el destino.
+    if (existing.deletedAt && r.deletedAt === null && await prisma.routeHop.count({ where: { routeId: r.id, deletedAt: movedHopDeletedAt(existing.deletedAt) } })) {
+      rejected.push({ key, reason: "stale", server: routeRow(existing) });
+      continue;
+    }
     const nextDeleted = r.deletedAt === undefined || !canDelete ? undefined : r.deletedAt ? new Date(r.deletedAt) : null;
     const updated = await prisma.route.update({
       where: { id: r.id },
@@ -207,7 +213,9 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
     const data = {
       order: h.order, portalSize: h.portalSize, expiresAt: new Date(h.expiresAt),
       status: h.status ?? "ACTIVE", statusNote: h.statusNote ?? null,
-      deletedAt: h.deletedAt ? new Date(h.deletedAt) : h.deletedAt === undefined && route.deletedAt ? route.deletedAt : null,
+      // En una ruta de la papelera no hay saltos vivos: el que llegue cae con ella y
+      // vuelve si se restaura.
+      deletedAt: h.deletedAt ? new Date(h.deletedAt) : route.deletedAt,
     };
     if (!existing) {
       if (h.baseUpdatedAt || !canWrite || (h.deletedAt && !canDelete)) { rejected.push({ key, reason: "stale", server: missingHop(h) }); continue; }
@@ -225,7 +233,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       applied.push({ key, server: hopRow(createdHop) });
       continue;
     }
-    if (!canWrite || (!canDelete && flips(h.deletedAt, existing.deletedAt)) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
+    if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && flips(h.deletedAt, existing.deletedAt)) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
       rejected.push({ key, reason: "stale", server: hopRow(existing) });
       continue;
     }

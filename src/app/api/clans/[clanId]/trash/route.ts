@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 
-import { TRASH_TTL_MS as TTL_MS } from "@/lib/trash";
+import { TRASH_TTL_MS as TTL_MS, isMovedHop } from "@/lib/trash";
 import { ERASED_ROUTE } from "@/lib/account-deletion/ghost";
 
 type RouteParams = { params: Promise<{ clanId: string }> };
@@ -49,6 +49,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
           id: true,
           notes: true,
           status: true,
+          deletedAt: true,
           createdBy: { select: { discordUsername: true, displayName: true, globalNickname: true } },
         },
       },
@@ -69,7 +70,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
   };
   const eventsMap = new Map<string, Event>();
   for (const h of hops) {
-    if (!h.deletedAt) continue;
+    if (!h.deletedAt || isMovedHop(h.deletedAt, h.route.deletedAt)) continue;
     const key = `${h.routeId}|${h.deletedAt.toISOString()}`;
     if (!eventsMap.has(key)) {
       const expiresMs = h.deletedAt.getTime() + TTL_MS;

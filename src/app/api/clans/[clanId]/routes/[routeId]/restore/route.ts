@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
+import { isMovedHop, movedHopDeletedAt } from "@/lib/trash";
 import { ERASED_ROUTE } from "@/lib/account-deletion/ghost";
 
 // POST /api/clans/[clanId]/routes/[routeId]/restore
@@ -49,7 +50,7 @@ export async function POST(req: Request, { params }: RouteParams) {
   });
   if (!route) return apiError("NOT_FOUND", 404, "Ruta no encontrada");
 
-  const trashedHops = route.hops.filter((h) => h.deletedAt !== null);
+  const trashedHops = route.hops.filter((h) => h.deletedAt !== null && !isMovedHop(h.deletedAt, route.deletedAt));
   if (trashedHops.length === 0) {
     return apiError("VALIDATION_ERROR", 400, "Esta ruta no tiene hops borrados");
   }
@@ -77,6 +78,8 @@ export async function POST(req: Request, { params }: RouteParams) {
   const shouldReactivate = route.status === "EXPIRED" && anyAlive;
 
   await prisma.$transaction([
+    // Si es una ruta fusionada, vuelve sin las lápidas de lo que se llevó el destino.
+    ...(route.deletedAt ? [prisma.routeHop.deleteMany({ where: { routeId, deletedAt: movedHopDeletedAt(route.deletedAt) } })] : []),
     prisma.routeHop.updateMany({
       where: { id: { in: toRestoreIds } },
       data: { deletedAt: null },

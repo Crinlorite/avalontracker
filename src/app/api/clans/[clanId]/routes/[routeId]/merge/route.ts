@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
+import { movedHopDeletedAt } from "@/lib/trash";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 
 const mergeLimiter = createLimiter({ windowMs: 60_000, max: 10 });
@@ -145,7 +146,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       await tx.routeHop.createMany({
         data: source.hops.map((h) => ({
           routeId: source.id, fromZoneId: h.fromZoneId, toZoneId: h.toZoneId, order: h.order,
-          portalSize: h.portalSize, expiresAt: h.expiresAt, deletedAt: now,
+          portalSize: h.portalSize, expiresAt: h.expiresAt, deletedAt: movedHopDeletedAt(now),
         })),
       });
       await tx.route.update({ where: { id: source.id }, data: { deletedAt: now, version: { increment: 1 } } });

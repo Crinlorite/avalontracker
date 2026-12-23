@@ -51,6 +51,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   // Validar que fromZone es ya un nodo del grafo (fromZone o toZone en alguna
   // hop de esta ruta) — permite ramificar libremente desde cualquier zona
   // visitada. Si la ruta está vacía, cualquier fromZone vale (primer hop).
+  // También vale rehacer un tramo que está en la papelera de esta ruta.
   // allowBrokenChain escapa el check si quieres conectar grafos disjoints.
   const lastHop = route.hops[0];
   if (lastHop && !parsed.data.allowBrokenChain) {
@@ -58,8 +59,9 @@ export async function POST(request: Request, { params }: RouteParams) {
       where: {
         routeId,
         OR: [
-          { fromZone: { name: parsed.data.fromZone } },
-          { toZone: { name: parsed.data.fromZone } },
+          { deletedAt: null, fromZone: { name: parsed.data.fromZone } },
+          { deletedAt: null, toZone: { name: parsed.data.fromZone } },
+          { deletedAt: { not: null }, fromZone: { name: parsed.data.fromZone }, toZone: { name: parsed.data.toZone } },
         ],
       },
       select: { id: true },

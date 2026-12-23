@@ -77,12 +77,14 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
 
   // A la papelera (7 días), como al borrar por saltos desde la lista: así el
   // borrado se sincroniza con la app. Con el último salto vivo va también la
-  // ruta entera, en el mismo instante.
+  // ruta entera, en el mismo instante. La ruta se actualiza primero: el bloqueo de
+  // su fila ordena dos borrados simultáneos y cada uno cuenta lo que queda de verdad.
   const now = new Date();
   await prisma.$transaction(async (tx) => {
+    await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });
     await tx.routeHop.update({ where: { id: hopIdInt }, data: { deletedAt: now } });
     const alive = await tx.routeHop.count({ where: { routeId, deletedAt: null } });
-    await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 }, ...(alive === 0 ? { deletedAt: now } : {}) } });
+    if (alive === 0) await tx.route.update({ where: { id: routeId }, data: { deletedAt: now } });
   });
   await logAudit(clanId, session.user.id, "HOP_DELETE", String(hopIdInt));
 

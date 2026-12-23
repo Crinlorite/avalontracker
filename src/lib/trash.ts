@@ -7,6 +7,17 @@ export function trashDeadline(deletedAt: Date): Date {
   return new Date(deletedAt.getTime() + TRASH_TTL_MS);
 }
 
+// Al fusionar, los saltos se van a la ruta destino y en la origen queda una lápida de
+// cada uno para que la app se entere. Esas lápidas llevan el instante de la ruta más
+// 1 ms: así se distinguen, no salen en la papelera y no se restauran (los saltos
+// siguen vivos en el destino).
+export function movedHopDeletedAt(routeDeletedAt: Date): Date {
+  return new Date(routeDeletedAt.getTime() + 1);
+}
+export function isMovedHop(hopDeletedAt: Date | null, routeDeletedAt: Date | null): boolean {
+  return hopDeletedAt !== null && routeDeletedAt !== null && hopDeletedAt.getTime() === movedHopDeletedAt(routeDeletedAt).getTime();
+}
+
 // Barrido de la papelera en TODOS los mapas: tarea de fondo en
 // instrumentation.ts, así también se vacía en los mapas que solo usa la
 // app (antes solo corría en el GET web de rutas). Idempotente.

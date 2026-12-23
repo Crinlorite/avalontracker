@@ -83,6 +83,17 @@ describe("borrar un salto desde el panel", () => {
   });
 });
 
+describe("añadir un salto", () => {
+  it("una zona que solo queda en la papelera no cuenta como parte de la ruta", async () => {
+    const { map } = await setup(); const r = await route(prisma, map.id, session.current!.user.id);
+    await prisma.routeHop.updateMany({ where: { routeId: r.id, fromZone: { name: B } }, data: { deletedAt: new Date() } });
+    const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/hops/route");
+    const add = (extra = {}) => POST(web("POST", { fromZone: C, toZone: A, portalSize: 7, expiresAt: inH(4), ...extra }), ctx({ clanId: map.id, routeId: r.id }));
+    expect((await add()).status).toBe(400);
+    expect((await add({ allowBrokenChain: true })).status).toBe(201);
+  });
+});
+
 describe("fusionar rutas", () => {
   it("la origen baja como borrada, sus saltos conservan el id y una edición anterior se rechaza", async () => {
     const { ana, map, phone } = await setup(); const [a, b, c] = await zones(prisma);
@@ -101,6 +112,76 @@ describe("fusionar rutas", () => {
     const push = await phone.push({ routes: [{ id: source.id, notes: "vieja", baseUpdatedAt: oldRoute.updatedAt }], hops: [edit(oldHop)] });
     expect(push.applied).toHaveLength(0);
     expect(await liveEdges(map.id)).toEqual([`${A}>${B}`, `${B}>${C}`]);
+  });
+});
+
+describe("después de fusionar", () => {
+  async function merged() {
+    const { ana, map, phone } = await setup(); const [a, b, c] = await zones(prisma);
+    const mk = (...legs: [number, number][]) => prisma.route.create({ data: { clanId: map.id, createdById: ana.id, hops: { create: legs.map(([f, t], order) => ({ order, fromZoneId: f, toZoneId: t, portalSize: 7, expiresAt: new Date(inH(3)) })) } }, include: { hops: true } });
+    const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/merge/route");
+    const merge = (into: string, from: string) => POST(web("POST", { sourceRouteId: from }), ctx({ clanId: map.id, routeId: into }));
+    return { map, phone, mk, merge, a, b, c };
+  }
+
+  it("la origen no se restaura, ni desde la app ni desde el panel: sus saltos siguen en el destino", async () => {
+    const { map, phone, mk, merge, a, b, c } = await merged();
+    const target = await mk([a.id, b.id]); const source = await mk([b.id, c.id]);
+    expect((await merge(target.id, source.id)).status).toBe(200);
+    const row = (await phone.pull()).routes.find((r) => r.id === source.id)!;
+    const res = await phone.push({ routes: [{ id: source.id, notes: null, deletedAt: null, baseUpdatedAt: row.updatedAt }] });
+    expect(res.applied).toHaveLength(0); expect(res.rejected[0]).toMatchObject({ reason: "stale", server: { deletedAt: row.deletedAt } });
+    const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/restore/route");
+    expect((await POST(web("POST"), ctx({ clanId: map.id, routeId: source.id }))).status).toBe(400);
+    const trash = await (await (await import("@/app/api/clans/[clanId]/trash/route")).GET(web("GET"), ctx({ clanId: map.id }))).json();
+    expect(trash.events).toEqual([]);
+    expect(await liveEdges(map.id)).toEqual([`${A}>${B}`, `${B}>${C}`]);
+  });
+
+  it("lo que la origen ya tenía en la papelera se puede recuperar", async () => {
+    const { map, mk, merge, a, b, c } = await merged();
+    const target = await mk([a.id, b.id]); const source = await mk([b.id, c.id], [c.id, a.id]);
+    await prisma.routeHop.update({ where: { id: source.hops[1].id }, data: { deletedAt: new Date(Date.now() - 60_000) } });
+    expect((await merge(target.id, source.id)).status).toBe(200);
+    const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/restore/route");
+    expect(await (await POST(web("POST"), ctx({ clanId: map.id, routeId: source.id }))).json()).toMatchObject({ restored: 1 });
+    expect((await liveEdges(map.id)).sort()).toEqual([`${A}>${B}`, `${B}>${C}`, `${C}>${A}`].sort());
+    // Y con la ruta otra vez viva, lo fusionado sigue sin aparecer como recuperable.
+    const trash = await (await (await import("@/app/api/clans/[clanId]/trash/route")).GET(web("GET"), ctx({ clanId: map.id }))).json();
+    expect(trash.events).toEqual([]);
+  });
+
+  it("una origen sin saltos vivos se fusiona igual: va a la papelera", async () => {
+    const { mk, merge, a, b } = await merged();
+    const target = await mk([a.id, b.id]); const source = await mk();
+    expect((await merge(target.id, source.id)).status).toBe(200);
+    expect((await prisma.route.findUniqueOrThrow({ where: { id: source.id } })).deletedAt).not.toBeNull();
+  });
+});
+
+describe("una ruta que está en la papelera", () => {
+  it("se restaura aunque tenga un salto borrado con el reloj de un móvil adelantado", async () => {
+    const { ana, map, phone } = await setup(); const r = await route(prisma, map.id, ana.id); const at = new Date();
+    await prisma.routeHop.update({ where: { id: r.hops[1].id }, data: { deletedAt: new Date(at.getTime() + 60_000) } });
+    await prisma.route.update({ where: { id: r.id }, data: { deletedAt: at } }); await prisma.routeHop.update({ where: { id: r.hops[0].id }, data: { deletedAt: at } });
+    const row = (await phone.pull()).routes[0];
+    expect((await phone.push({ routes: [{ id: r.id, notes: null, deletedAt: null, baseUpdatedAt: row.updatedAt }] })).applied).toHaveLength(1);
+    expect(await liveEdges(map.id)).toEqual([`${A}>${B}`]);
+  });
+
+  it("un salto que llega para ella se queda en la papelera y vuelve al restaurarla", async () => {
+    const { ana, map, phone } = await setup(); const r = await route(prisma, map.id, ana.id);
+    const { phone: other } = await member(map.id, "CONTRIBUTOR");
+    const at = new Date(); await prisma.route.update({ where: { id: r.id }, data: { deletedAt: at } }); await prisma.routeHop.updateMany({ where: { routeId: r.id }, data: { deletedAt: at } });
+    const res = await other.push({ hops: [{ routeId: r.id, fromZone: C, toZone: A, order: 2, portalSize: 7, expiresAt: inH(2), deletedAt: null }] });
+    expect(res.applied[0].server.deletedAt).toBe(at.toISOString());
+    // Tampoco se saca de ahí un salto suelto, con el rol que sea.
+    const h = (await phone.pull()).hops.find((x) => x.fromZone === A)!;
+    await phone.push({ hops: [edit(h)] });
+    expect(await prisma.routeHop.count({ where: { routeId: r.id, deletedAt: null } })).toBe(0);
+    const row = (await phone.pull()).routes[0];
+    await phone.push({ routes: [{ id: r.id, notes: null, deletedAt: null, baseUpdatedAt: row.updatedAt }] });
+    expect(await liveEdges(map.id)).toEqual([`${A}>${B}`, `${B}>${C}`, `${C}>${A}`]);
   });
 });
 
