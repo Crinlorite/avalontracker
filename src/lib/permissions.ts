@@ -1,7 +1,7 @@
 import type { AppRole, ClanRoleMapping } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { LRUCache } from "lru-cache";
-import { touchIfGuest } from "@/lib/guest-activity";
+import { touchIfGuest, touchMapOwner } from "@/lib/guest-activity";
 // Note: vigil-bot-client is loaded dynamically inside getUserRoleInClan so
 // this module can be imported (e.g. for pure helpers like hasMinRole /
 // resolveAppRole / ROLE_HIERARCHY) before Phase 3 creates that file. The
@@ -33,6 +33,23 @@ export function resolveAppRole(
 export function hasMinRole(userRole: AppRole | null, minRole: AppRole): boolean {
   if (!userRole) return false;
   return ROLE_HIERARCHY[userRole] >= ROLE_HIERARCHY[minRole];
+}
+
+// Rol y procedencia que se guardan en ClanMember para un clan de Discord. La
+// procedencia lleva los roles de Discord de la persona: con ellos se vuelve a
+// calcular el rol si el bot no responde.
+export function discordMembership(
+  isCreator: boolean,
+  discordRoleIds: string[],
+  mappings: Pick<ClanRoleMapping, "discordRoleId" | "appRole">[]
+): { appRole: AppRole | null; roleSource: string | null } {
+  if (isCreator) return { appRole: "ADMIN", roleSource: "creator:permanent" };
+  const appRole = resolveAppRole(discordRoleIds, mappings);
+  return { appRole, roleSource: appRole ? `discord:${discordRoleIds.join(",")}` : null };
+}
+
+function discordRoleIdsOf(roleSource: string | null): string[] {
+  return roleSource?.startsWith("discord:") ? roleSource.slice("discord:".length).split(",") : [];
 }
 
 type CachedRole = {
@@ -133,13 +150,7 @@ export async function getUserRoleInClan(
     // El bot dice qué roles tiene la persona; qué valen aquí se calcula con los
     // mapeos de la base. En un clan de Discord el acceso sale solo de ahí, salvo
     // el de quien lo creó.
-    const mapped = resolveAppRole(botResult.discordRoleIds, clan.roleMappings);
-    const nextAppRole: AppRole | null = isCreator ? "ADMIN" : mapped;
-    const nextRoleSource = isCreator
-      ? "creator:permanent"
-      : mapped
-        ? `discord:${botResult.discordRoleIds.join(",")}`
-        : null;
+    const { appRole: nextAppRole, roleSource: nextRoleSource } = discordMembership(isCreator, botResult.discordRoleIds, clan.roleMappings);
 
     const fresh: CachedRole = {
       appRole: nextAppRole,
@@ -200,12 +211,14 @@ export async function getUserRoleInClan(
       roleCache.set(key, notInGuild);
       return notInGuild;
     }
+    // Valen sus últimos roles de Discord conocidos con los mapeos de ahora. Sin rol
+    // guardado (nunca lo tuvo, o salió del servidor) no hay acceso.
     const fallback = await prisma.clanMember.findUnique({
       where: { userId_clanId: { userId, clanId } },
-      select: { appRole: true, lastSyncAt: true },
+      select: { appRole: true, roleSource: true, lastSyncAt: true },
     });
     const stale: CachedRole = {
-      appRole: fallback?.appRole ?? null,
+      appRole: fallback?.appRole ? resolveAppRole(discordRoleIdsOf(fallback.roleSource), clan.roleMappings) : null,
       stale: true,
       syncedAt: fallback?.lastSyncAt ?? new Date(0),
     };
@@ -273,7 +286,8 @@ export async function requireRole(
     select: { id: true, isGuest: true, lastSeenAt: true },
   });
   if (!user) throw new PermissionError("UNAUTHORIZED", 401);
-  // Toda petición sobre un mapa cuenta como uso (la purga borra a los 30 días sin él).
+  // Toda petición sobre un mapa cuenta como uso (la purga borra a los 30 días sin él):
+  // para quien la hace y, si tiene acceso, para quien creó el mapa (al final).
   await touchIfGuest(user);
 
   const current = await getUserRoleInClan(userId, clanId);
@@ -304,6 +318,7 @@ export async function requireRole(
       });
     }
   }
+  await touchMapOwner(clanId);
   return { role: current.appRole, stale: current.stale };
 }
 

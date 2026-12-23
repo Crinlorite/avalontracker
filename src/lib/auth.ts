@@ -8,6 +8,7 @@ import { clientIp, ipGroup } from "@/lib/client-ip";
 import { prisma } from "@/lib/prisma";
 import { fetchUserClans } from "@/lib/vigil-bot-client";
 import { logger } from "@/lib/logger";
+import { discordMembership } from "@/lib/permissions";
 
 // Altas de invitado por red (IPv6 por /64): suficiente para quien juega desde varios
 // navegadores, corta a quien intente llenar la BD de cuentas vacías.
@@ -108,15 +109,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           for (const c of clans) {
             const clan = await prisma.clan.findUnique({
               where: { discordGuildId: c.guildId },
-              select: { id: true, createdById: true },
+              select: { id: true, createdById: true, roleMappings: { select: { discordRoleId: true, appRole: true } } },
             });
             if (!clan || typeof token.id !== "string") continue;
             // Creador del clan siempre ADMIN de ese clan (ver permissions.ts).
-            const isCreator = clan.createdById === token.id;
-            const appRole = isCreator ? "ADMIN" : c.computedAppRole;
-            const roleSource = isCreator
-              ? "creator:permanent"
-              : `discord:${c.discordRoleIds.join(",")}`;
+            const { appRole, roleSource } = discordMembership(clan.createdById === token.id, c.discordRoleIds, clan.roleMappings);
             await prisma.clanMember.upsert({
               where: { userId_clanId: { userId: token.id, clanId: clan.id } },
               create: {

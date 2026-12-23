@@ -80,4 +80,27 @@ describe("actividad de un invitado en la web", () => {
     expect(await guest.purgeIdleGuests()).toBe(1);
     expect(await prisma.clan.findUnique({ where: { id: map.id } })).toBeNull();
   });
+
+  it("que otras personas lo abran cuenta como uso, con cuenta o por el enlace de ver", async () => {
+    onDay(200); await guest.purgeIdleGuests();
+    const mk = async () => { const g = await guest.createGuestUser(); return { g, map: await personalMap(prisma, g.id) }; };
+    const [opened, linked, idle] = [await mk(), await mk(), await mk()];
+    const cris = await discordUser(prisma, "cris"); await joinByLink(prisma, opened.map.id, opened.g.id, cris.id);
+    const stranger = await discordUser(prisma, "ajena");
+    const { createShare } = await import("@/lib/map-shares");
+    const { token } = await createShare(linked.map.id, "VIEWER", linked.g.id);
+    const share = await import("@/app/api/v1/shares/[token]/route");
+    onDay(220);
+    session.current = { user: { id: cris.id } };
+    expect((await listRoutes(opened.map.id)).status).toBe(200);
+    expect((await share.GET(new Request("http://t/x"), ctx({ token }))).status).toBe(200);
+    // A quien no tiene acceso se le niega, y no cuenta.
+    session.current = { user: { id: stranger.id } };
+    expect((await listRoutes(idle.map.id)).status).toBe(403);
+    onDay(231);
+    expect(await guest.purgeIdleGuests()).toBe(1);
+    expect(await prisma.clan.findUnique({ where: { id: idle.map.id } })).toBeNull();
+    onDay(251);
+    expect(await guest.purgeIdleGuests()).toBe(2);
+  });
 });

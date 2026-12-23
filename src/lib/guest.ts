@@ -98,10 +98,10 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
 }
 
 // Borra invitados sin actividad. Actividad = lastSeenAt, que se refresca al usar
-// la app o la web (touchGuest; en la web, desde requireRole). Tampoco se borra a
-// quien tiene un mapa en uso, aunque lo usen otras personas: cuenta una ruta
-// tocada en ese plazo o una línea de auditoría (las rutas caducadas se barren a
-// los 7 días).
+// la app o la web (touchGuest; en la web, desde requireRole) y también cuando otras
+// personas abren o cambian un mapa suyo (touchMapOwner). Además cuenta una ruta de
+// sus mapas tocada en ese plazo o una línea de auditoría (las rutas caducadas se
+// barren a los 7 días).
 // Un invitado SÍ puede haber entrado en mapas de otros (por enlace): se borra con
 // el mismo borrado que una cuenta normal. Los que tienen una solicitud de borrado
 // pendiente no se tocan: su borrado pasa por la ejecución manual. Un fallo con uno

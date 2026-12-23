@@ -4,6 +4,7 @@ import { apiError, internalError } from "@/lib/api-error";
 import { clientIp } from "@/lib/api-auth";
 import { verifyShare, shareLookupLimiter } from "@/lib/map-shares";
 import { loadActiveRoutes } from "@/lib/map-routes";
+import { touchMapOwner } from "@/lib/guest-activity";
 import { consumeToken, peekBlocked } from "@/lib/rate-limit";
 
 // Público: el token es el secreto. 20 consultas por minuto e IP frenan
@@ -21,6 +22,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
       include: { anchorZone: { select: { id: true, name: true, type: true, tier: true, hasHideout: true, isRest: true, isCapital: true } } },
     });
     const { routes, now } = await loadActiveRoutes(share.clanId);
+    await touchMapOwner(share.clanId);
     return NextResponse.json({ map: { id: clan.id, name: clan.name, anchorZone: clan.anchorZone }, role: share.role, routes, now });
   } catch (e) { return internalError(e); }
 }

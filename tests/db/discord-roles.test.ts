@@ -5,6 +5,8 @@ import { discordUser, snowflake } from "./deletion-fixtures";
 
 const session = { current: null as null | { user: { id: string } } };
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => session.current) }));
+const nextAuth = vi.hoisted(() => ({ config: null as null | { callbacks: { jwt: (a: unknown) => Promise<unknown> } } }));
+vi.mock("next-auth", () => ({ default: (config: never) => { nextAuth.config = config; return {}; } }));
 process.env.AUTH_SECRET = "test-secret-for-discord-roles-0123456789a";
 process.env.VIGIL_BOT_API_URL = "http://bot.test"; process.env.VIGIL_BOT_SHARED_SECRET = "secreto-de-prueba";
 
@@ -36,7 +38,13 @@ const stored = (userId: string, clanId: string) => prisma.clanMember.findUniqueO
 
 describe("rol en un clan de Discord", () => {
   it("sin rol mapeado no hay acceso, responda o no el bot", async () => {
-    const { x, clan } = await clanWithMember();
+    const { x, clan, mapping } = await clanWithMember();
+    // Con el bot caído cuentan sus últimos roles conocidos y los mapeos de ahora.
+    bot.reply = () => { throw new Error("caído"); }; perms.invalidateRoleCache(x.id, clan.id);
+    await prisma.clanRoleMapping.update({ where: { id: mapping.id }, data: { appRole: "VIEWER" } });
+    expect(await perms.requireRole(x.id, clan.id, "VIEWER", "GET")).toEqual({ role: "VIEWER", stale: true });
+    await prisma.clanRoleMapping.delete({ where: { id: mapping.id } });
+    await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
     bot.reply = roles(); perms.invalidateRoleCache(x.id, clan.id);
     await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
     expect(await stored(x.id, clan.id)).toMatchObject({ appRole: null, roleSource: null });
@@ -74,5 +82,30 @@ describe("rol en un clan de Discord", () => {
     }
     bot.reply = () => new Response("", { status: 502 }); perms.invalidateRoleCache(x.id, clan.id);
     expect(await perms.requireRole(x.id, clan.id, "EDITOR", "WRITE")).toEqual({ role: "EDITOR", stale: true });
+  });
+
+  it("un 404 que no viene del bot es una caída: vale el último rol y no se guarda como «bot ausente»", async () => {
+    const { x, clan } = await clanWithMember();
+    bot.reply = () => new Response("404 page not found", { status: 404 }); perms.invalidateRoleCache(x.id, clan.id);
+    expect(await perms.requireRole(x.id, clan.id, "EDITOR", "WRITE")).toEqual({ role: "EDITOR", stale: true });
+  });
+
+  it("quien salió del servidor no recupera el rol si el bot cae", async () => {
+    const { x, clan } = await clanWithMember();
+    await prisma.clanMember.updateMany({ where: { userId: x.id, clanId: clan.id }, data: { appRole: null } }); // como el webhook de salida
+    bot.reply = () => { throw new Error("caído"); }; perms.invalidateRoleCache(x.id, clan.id);
+    await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
+  });
+
+  it("al entrar con Discord el rol sale de los mapeos del clan", async () => {
+    const { x, clan, member } = await clanWithMember();
+    await vi.importActual("@/lib/auth");
+    const login = async (ids: string[], computedAppRole: string | null) => {
+      bot.reply = () => Response.json([{ guildId: clan.discordGuildId, discordRoleIds: ids, computedAppRole }]);
+      await nextAuth.config!.callbacks.jwt({ token: { id: x.id, discordId: x.discordId }, trigger: "signIn" });
+      return stored(x.id, clan.id);
+    };
+    expect(await login([member], null)).toMatchObject({ appRole: "EDITOR", roleSource: `discord:${member}` });
+    expect(await login([snowflake()], "ADMIN")).toMatchObject({ appRole: null, roleSource: null });
   });
 });

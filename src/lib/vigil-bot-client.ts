@@ -68,6 +68,9 @@ async function botFetch<T>(path: string, init?: RequestInit): Promise<T> {
     if (res.status === 404) {
       const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (body?.error?.message === "member-not-found") throw new MemberNotFoundError();
+      // Un 404 sin el formato del bot no lo ha escrito él (p. ej. el proxy con el
+      // contenedor parado): es una caída, no un «no está en el servidor».
+      if (!body?.error?.message) throw new BotUnavailableError(new Error("HTTP 404"));
       throw new BotNotInGuildError();
     }
     if (!res.ok) {

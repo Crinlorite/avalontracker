@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { verifyShare, shareLookupLimiter } from "@/lib/map-shares";
 import { loadActiveRoutes } from "@/lib/map-routes";
+import { touchMapOwner } from "@/lib/guest-activity";
 import { consumeToken, peekBlocked } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 import { SharedMap } from "@/components/share/SharedMap";
@@ -39,5 +40,6 @@ export default async function SharedMapPage({ params }: Props) {
   if (!found) notFound();
   const { share, clan } = found;
   const initial = await loadActiveRoutes(share.clanId);
+  await touchMapOwner(share.clanId);
   return <SharedMap token={token} role={share.role} map={{ id: clan.id, name: clan.name, anchorZone: clan.anchorZone }} initial={initial} />;
 }
