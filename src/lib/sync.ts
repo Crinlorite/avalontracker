@@ -4,8 +4,9 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type AppRole } from "@/generated/prisma/client";
 import { isErasedRoute } from "@/lib/account-deletion/ghost";
+import { hasMinRole } from "@/lib/permissions";
 
 export const PULL_LIMIT = 500;
 export const PUSH_LIMIT = 200;
@@ -113,7 +114,21 @@ export async function pullChanges(clanId: string, since: Date | null, limit = PU
   return { routes: keptRoutes.map(routeRow), hops: keptHops.map(hopRow), serverTime: serverTime.toISOString(), hasMore: truncated, next: next ? next.toISOString() : null };
 }
 
-export async function applyChanges(clanId: string, userId: string, batch: PushBatch): Promise<PushResult> {
+// Lápida para un salto que el servidor no tiene (borrado y ya barrido, o que quien
+// sube no puede crear). No es `not_in_map`: con eso la app tira la ruta entera.
+const missingHop = (h: PushBatch["hops"][number]): HopRow => {
+  const now = new Date().toISOString();
+  return { id: 0, routeId: h.routeId, fromZone: h.fromZone, toZone: h.toZone, order: h.order, portalSize: h.portalSize, expiresAt: new Date(h.expiresAt).toISOString(), status: h.status ?? "ACTIVE", statusNote: null, deletedAt: now, updatedAt: now };
+};
+
+// `role` es el de quien sube, con el mismo reparto que la web: EDITOR lo puede todo,
+// CONTRIBUTOR crea y edita pero no borra ni restaura, y VIEWER nada. Lo que no puede
+// se rechaza fila a fila con lo que hay en el servidor, y no con un 403: la app deja
+// la fila como estaba y sigue con la bajada.
+export async function applyChanges(clanId: string, userId: string, batch: PushBatch, role: AppRole): Promise<PushResult> {
+  const canWrite = hasMinRole(role, "CONTRIBUTOR");
+  const canDelete = hasMinRole(role, "EDITOR");
+  const flips = (next: string | null | undefined, current: Date | null) => next !== undefined && !!next !== !!current;
   const applied: PushResult["applied"] = [];
   const rejected: PushResult["rejected"] = [];
 
@@ -135,6 +150,8 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
     // Una ruta borrada con su cuenta (papelera + fantasma) no vuelve: como si no fuera de este mapa.
     if (existing && (existing.clanId !== clanId || isErasedRoute(existing))) { rejected.push({ key, reason: "not_in_map" }); continue; }
     if (!existing) {
+      // Con base conocida existió y ya no está: crearla devolvería algo borrado.
+      if (r.baseUpdatedAt || !canWrite || (r.deletedAt && !canDelete)) { rejected.push({ key, reason: "not_in_map" }); continue; }
       let created;
       try {
         created = await prisma.route.create({
@@ -152,11 +169,11 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       applied.push({ key, server: routeRow(created) });
       continue;
     }
-    if (!r.baseUpdatedAt || !sameInstant(existing.updatedAt, r.baseUpdatedAt)) {
+    if (!canWrite || (!canDelete && flips(r.deletedAt, existing.deletedAt)) || !r.baseUpdatedAt || !sameInstant(existing.updatedAt, r.baseUpdatedAt)) {
       rejected.push({ key, reason: "stale", server: routeRow(existing) });
       continue;
     }
-    const nextDeleted = r.deletedAt === undefined ? undefined : r.deletedAt ? new Date(r.deletedAt) : null;
+    const nextDeleted = r.deletedAt === undefined || !canDelete ? undefined : r.deletedAt ? new Date(r.deletedAt) : null;
     const updated = await prisma.route.update({
       where: { id: r.id },
       data: {
@@ -194,6 +211,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       deletedAt: h.deletedAt ? new Date(h.deletedAt) : h.deletedAt === undefined && route.deletedAt ? route.deletedAt : null,
     };
     if (!existing) {
+      if (h.baseUpdatedAt || !canWrite || (h.deletedAt && !canDelete)) { rejected.push({ key, reason: "stale", server: missingHop(h) }); continue; }
       let createdHop;
       try {
         createdHop = await prisma.routeHop.create({ data: { ...natural, ...data }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
@@ -208,14 +226,14 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       applied.push({ key, server: hopRow(createdHop) });
       continue;
     }
-    if (!h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
+    if (!canWrite || (!canDelete && flips(h.deletedAt, existing.deletedAt)) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
       rejected.push({ key, reason: "stale", server: hopRow(existing) });
       continue;
     }
     const statusChanged = h.status !== undefined && h.status !== existing.status;
     const updatedHop = await prisma.routeHop.update({
       where: { id: existing.id },
-      data: { ...data, statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },
+      data: { ...data, ...(canDelete ? {} : { deletedAt: existing.deletedAt }), statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },
       include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } },
     });
     touchedRoutes.add(h.routeId);

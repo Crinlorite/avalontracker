@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRateLimit, getApiUser } from "@/lib/api-auth";
 import { apiError, internalError } from "@/lib/api-error";
-import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
+import { hasMinRole, requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { pullChanges, applyChanges, pushSchema, UnknownZoneError, PULL_LIMIT } from "@/lib/sync";
 import { touchGuest } from "@/lib/guest";
 
@@ -41,9 +41,12 @@ export async function POST(req: Request, { params }: Ctx) {
   const parsed = pushSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return apiError("VALIDATION_ERROR", 400, "Lote inválido", { issues: parsed.error.issues });
   try {
-    await requireRole(me.userId, id, "EDITOR", "WRITE");
+    // Quien puede ver no recibe un 403 por subir: la app 2.0.0 se quedaría sin
+    // sincronizar para siempre. applyChanges le rechaza cada fila con la del servidor.
+    const { role } = await requireRole(me.userId, id, "VIEWER", "GET");
+    if (hasMinRole(role, "CONTRIBUTOR")) await requireRole(me.userId, id, "CONTRIBUTOR", "WRITE");
     await touchGuest(me.userId);
-    return NextResponse.json(await applyChanges(id, me.userId, parsed.data));
+    return NextResponse.json(await applyChanges(id, me.userId, parsed.data, role));
   } catch (e) {
     if (e instanceof PermissionError) return apiError(e.code, e.status, permissionErrorMessage(e), e.extra);
     if (e instanceof UnknownZoneError) return apiError("VALIDATION_ERROR", 400, e.message, { zone: e.zone });

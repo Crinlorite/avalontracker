@@ -21,7 +21,8 @@ type RouteParams = { params: Promise<{ clanId: string; routeId: string }> };
 // Fusiona sourceRouteId dentro de :routeId:
 //   - append (default): los hops del source se añaden al final de los de target.
 //   - prepend: los hops del source se insertan al principio.
-// Tras la fusión, se borra la ruta source (cascade borra sus hops).
+// Tras la fusión, la ruta source queda en la papelera, con una lápida por cada
+// salto movido: así la app se entera y una edición vieja no la devuelve.
 // Si los extremos no encajan (cadena rota), requiere allowBrokenChain=true.
 export async function POST(request: Request, { params }: RouteParams) {
   const session = await auth();
@@ -106,6 +107,10 @@ export async function POST(request: Request, { params }: RouteParams) {
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Lápidas del destino con un tramo que llega de la origen: dejan sitio.
+      await tx.routeHop.deleteMany({
+        where: { routeId: target.id, deletedAt: { not: null }, OR: source.hops.map((h) => ({ fromZoneId: h.fromZoneId, toZoneId: h.toZoneId })) },
+      });
       if (parsed.data.position === "append") {
         const baseOrder = target.hops.length;
         for (let idx = 0; idx < source.hops.length; idx++) {
@@ -134,8 +139,16 @@ export async function POST(request: Request, { params }: RouteParams) {
         }
       }
 
-      // Borra la ruta source (sus hops ya fueron reasignados, no hay cascade peligroso).
-      await tx.route.delete({ where: { id: source.id } });
+      // Los saltos se han movido con su id (la auditoría apunta a él); en la
+      // origen queda su lápida, sin notas.
+      const now = new Date();
+      await tx.routeHop.createMany({
+        data: source.hops.map((h) => ({
+          routeId: source.id, fromZoneId: h.fromZoneId, toZoneId: h.toZoneId, order: h.order,
+          portalSize: h.portalSize, expiresAt: h.expiresAt, deletedAt: now,
+        })),
+      });
+      await tx.route.update({ where: { id: source.id }, data: { deletedAt: now, version: { increment: 1 } } });
       await tx.route.update({
         where: { id: target.id },
         data: {

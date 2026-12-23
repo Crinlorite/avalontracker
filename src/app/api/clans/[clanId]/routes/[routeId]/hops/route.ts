@@ -83,26 +83,28 @@ export async function POST(request: Request, { params }: RouteParams) {
 
   const nextOrder = lastHop ? lastHop.order + 1 : 0;
 
+  // Un tramo que está en la papelera de esta ruta se recupera con los datos
+  // nuevos: la lápida ocupa la clave (ruta, origen, destino) durante 7 días.
+  const edge = { routeId, fromZoneId: fromZoneRow.id, toZoneId: toZoneRow.id };
+  const data = { order: nextOrder, portalSize: parsed.data.portalSize, expiresAt: new Date(parsed.data.expiresAt) };
+  const trashed = await prisma.routeHop.findFirst({ where: { ...edge, deletedAt: { not: null } }, select: { id: true } });
+
   let hop;
   try {
-    hop = await prisma.routeHop.create({
-      data: {
-        routeId,
-        order: nextOrder,
-        fromZoneId: fromZoneRow.id,
-        toZoneId: toZoneRow.id,
-        portalSize: parsed.data.portalSize,
-        expiresAt: new Date(parsed.data.expiresAt),
-      },
+    hop = trashed ? await prisma.routeHop.update({
+      where: { id: trashed.id },
+      data: { ...data, deletedAt: null, status: "ACTIVE", statusNote: null, statusSetById: null, statusSetAt: null },
+      include: { fromZone: true, toZone: true },
+    }) : await prisma.routeHop.create({
+      data: { ...edge, ...data },
       include: { fromZone: true, toZone: true },
     });
   } catch (err: unknown) {
     // P2002 = unique constraint @@unique([routeId, fromZoneId, toZoneId])
-    // Probable causa: el hop ya existe (activo) o es un tombstone aún
-    // dentro del TTL de 2 días. Se devuelve 409 con mensaje claro en
-    // vez de un 500 genérico.
+    // El tramo ya existe y está vivo: 409 con mensaje claro en vez de un
+    // 500 genérico.
     if (typeof err === "object" && err !== null && "code" in err && (err as { code?: string }).code === "P2002") {
-      return apiError("CONFLICT", 409, `El edge "${parsed.data.fromZone}" → "${parsed.data.toZone}" ya existe en esta ruta (activo o pendiente de purga en papelera).`);
+      return apiError("CONFLICT", 409, `El edge "${parsed.data.fromZone}" → "${parsed.data.toZone}" ya existe en esta ruta.`);
     }
     throw err;
   }

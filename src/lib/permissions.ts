@@ -1,6 +1,7 @@
 import type { AppRole, ClanRoleMapping } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { LRUCache } from "lru-cache";
+import { touchIfGuest } from "@/lib/guest-activity";
 // Note: vigil-bot-client is loaded dynamically inside getUserRoleInClan so
 // this module can be imported (e.g. for pure helpers like hasMinRole /
 // resolveAppRole / ROLE_HIERARCHY) before Phase 3 creates that file. The
@@ -83,7 +84,7 @@ export async function getUserRoleInClan(
   });
   const clan = await prisma.clan.findUnique({
     where: { id: clanId },
-    select: { kind: true, discordGuildId: true, createdById: true },
+    select: { kind: true, discordGuildId: true, createdById: true, roleMappings: { select: { discordRoleId: true, appRole: true } } },
   });
   if (!user || !clan) {
     const miss: CachedRole = { appRole: null, stale: false, syncedAt: new Date() };
@@ -129,23 +130,17 @@ export async function getUserRoleInClan(
     )) as { fetchUserRoleFromBot: typeof FetchUserRoleFromBot };
     const botResult = await fetchUserRoleFromBot(guildId, user.discordId);
 
-    // Si el bot devuelve computedAppRole=null (no hay mappings aplicables),
-    // NO degradar un appRole existente (p.ej. bootstrap del creador que es
-    // ADMIN sin Discord mapping todavía, o una asignación manual previa).
-    // Solo se revoca el acceso vía webhook explícito MEMBER_LEFT.
-    const existing = await prisma.clanMember.findUnique({
-      where: { userId_clanId: { userId, clanId } },
-      select: { appRole: true, roleSource: true },
-    });
-
-    const nextAppRole: AppRole | null = isCreator
-      ? "ADMIN"
-      : (botResult.computedAppRole ?? existing?.appRole ?? null);
+    // El bot dice qué roles tiene la persona; qué valen aquí se calcula con los
+    // mapeos de la base, que son los de ahora mismo (el bot los guarda 60 s y
+    // responde lo mismo, null, cuando no los tiene). Sin rol mapeado no hay
+    // acceso: en un clan de Discord no existe otra fuente de rol que el creador.
+    const mapped = resolveAppRole(botResult.discordRoleIds, clan.roleMappings);
+    const nextAppRole: AppRole | null = isCreator ? "ADMIN" : mapped;
     const nextRoleSource = isCreator
       ? "creator:permanent"
-      : botResult.computedAppRole
+      : mapped
         ? `discord:${botResult.discordRoleIds.join(",")}`
-        : (existing?.roleSource ?? null);
+        : null;
 
     const fresh: CachedRole = {
       appRole: nextAppRole,
@@ -188,6 +183,15 @@ export async function getUserRoleInClan(
     // surfaceamos como error explícito en vez de stale para que el API
     // devuelva 412 con CTA "Invita el bot" en lugar del 503 ambiguo.
     const errCode = (err as { code?: string })?.code;
+    // La persona ya no está en el servidor (y quizá se perdió el webhook de
+    // salida): fuera también el rol guardado, o volvería a valer como respaldo
+    // en cuanto el bot dejara de responder.
+    if (errCode === "VIGIL_MEMBER_NOT_FOUND") {
+      const gone: CachedRole = { appRole: null, stale: false, syncedAt: new Date() };
+      await prisma.clanMember.updateMany({ where: { userId, clanId }, data: { appRole: null, roleSource: null, lastSyncAt: gone.syncedAt } });
+      roleCache.set(key, gone);
+      return gone;
+    }
     if (errCode === "VIGIL_BOT_NOT_IN_GUILD") {
       const notInGuild: CachedRole = {
         appRole: null,
@@ -268,9 +272,11 @@ export async function requireRole(
 ): Promise<{ role: AppRole; stale: boolean }> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true },
+    select: { id: true, isGuest: true, lastSeenAt: true },
   });
   if (!user) throw new PermissionError("UNAUTHORIZED", 401);
+  // Toda petición sobre un mapa cuenta como uso (la purga borra a los 30 días sin él).
+  await touchIfGuest(user);
 
   const current = await getUserRoleInClan(userId, clanId);
   // Surfacear primero el error de setup permanente para que el frontend

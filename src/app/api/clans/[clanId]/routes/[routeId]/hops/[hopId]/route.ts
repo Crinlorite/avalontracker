@@ -32,7 +32,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   if (!parsed.success) return apiError("VALIDATION_ERROR", 400, "Datos inválidos", { issues: parsed.error.issues });
 
   const hop = await prisma.routeHop.findFirst({ where: { id: hopIdInt, routeId }, include: { route: true } });
-  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
+  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null || hop.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
 
   const updated = await prisma.routeHop.update({
     where: { id: hopIdInt },
@@ -73,10 +73,17 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   if (!Number.isInteger(hopIdInt)) return apiError("VALIDATION_ERROR", 400, "hopId inválido");
 
   const hop = await prisma.routeHop.findFirst({ where: { id: hopIdInt, routeId }, include: { route: true } });
-  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
+  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null || hop.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
 
-  await prisma.routeHop.delete({ where: { id: hopIdInt } });
-  await prisma.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });
+  // A la papelera, no fuera: la app solo se entera de lo que baja, y una fila que
+  // desaparece no baja. Si era el último salto vivo, la ruta entera va detrás
+  // (mismo instante), como al borrar por saltos desde la lista.
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.routeHop.update({ where: { id: hopIdInt }, data: { deletedAt: now } });
+    const alive = await tx.routeHop.count({ where: { routeId, deletedAt: null } });
+    await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 }, ...(alive === 0 ? { deletedAt: now } : {}) } });
+  });
   await logAudit(clanId, session.user.id, "HOP_DELETE", String(hopIdInt));
 
   return new NextResponse(null, { status: 204 });

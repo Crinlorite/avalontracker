@@ -103,6 +103,7 @@ describe("roles en mapas personales", () => {
     const owner = await discordUser();
     const member = await discordUser();
     const c = await discordClan(owner.id);
+    await prisma.clanRoleMapping.create({ data: { clanId: c.id, discordRoleId: "r", discordRoleName: "Miembro", appRole: "EDITOR" } });
     expect((await perms.getUserRoleInClan(member.id, c.id)).appRole).toBe("EDITOR");
     expect(bot.fetchUserRoleFromBot).toHaveBeenCalledWith(c.discordGuildId, member.discordId);
   });
@@ -153,8 +154,9 @@ describe("purga de invitados inactivos", () => {
   it("borra invitados viejos con sus mapas y deja los activos y las cuentas reales", async () => {
     const old = await guest.createGuestUser();
     const oldMap = await personalMap(old.id);
-    await prisma.route.create({ data: { clanId: oldMap.id, createdById: old.id } });
-    await prisma.user.update({ where: { id: old.id }, data: { lastSeenAt: new Date(Date.now() - 31 * 864e5) } });
+    const idle = new Date(Date.now() - 31 * 864e5);
+    await prisma.route.create({ data: { clanId: oldMap.id, createdById: old.id, updatedAt: idle } });
+    await prisma.user.update({ where: { id: old.id }, data: { lastSeenAt: idle } });
     const fresh = await guest.createGuestUser();
     const real = await discordUser();
     await prisma.user.update({ where: { id: real.id }, data: { lastSeenAt: new Date(0) } });

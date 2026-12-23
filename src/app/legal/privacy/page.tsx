@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-const UPDATED_ISO = "2026-12-11";
+const UPDATED_ISO = "2026-12-23";
 
 export default function PrivacyPolicyPage() {
   const { lang } = useLanguage();
@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Privacidad" updated="Actualizado: 11/12/2026">
+    <LegalPage title="Política de Privacidad" updated="Actualizado: 23/12/2026">
       <h2>👤 Responsable del tratamiento</h2>
       <p>
         El responsable del tratamiento es <strong>Cristobal Ruiz Lorite</strong>, trabajador
@@ -268,7 +268,8 @@ function Spanish() {
       </ul>
       <p>
         Si usas la app como <strong>invitado</strong> y solo desvinculas el móvil, la cuenta no se borra
-        en el momento: se borra sola, con sus mapas y rutas, a los 30 días de su último uso.
+        en el momento: se borra sola, con sus mapas y rutas, a los 30 días de su último uso
+        (si otras personas siguen usando un mapa tuyo, a los 30 días de que dejen de hacerlo).
       </p>
 
       <h2>🍪 Cookies</h2>
@@ -303,7 +304,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-11">
+    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-23">
       <h2>👤 Data controller</h2>
       <p>
         The data controller is <strong>Cristobal Ruiz Lorite</strong>, a self-employed individual who
@@ -548,7 +549,8 @@ function English() {
       </ul>
       <p>
         If you use the app as a <strong>guest</strong> and only unlink the phone, the account is not
-        deleted right away: it deletes itself, with its maps and routes, 30 days after it was last used.
+        deleted right away: it deletes itself, with its maps and routes, 30 days after it was last used
+        (if other people keep using one of your maps, 30 days after they stop).
       </p>
 
       <h2>🍪 Cookies</h2>

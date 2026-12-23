@@ -5,6 +5,8 @@ import { logger } from "@/lib/logger";
 import { deleteAccount, restampAfterCommit } from "@/lib/account-deletion/delete-account";
 import { scrubClosedRequests } from "@/lib/account-deletion/requests";
 
+export { touchGuest } from "@/lib/guest-activity";
+
 // Cuentas invitadas: permiten usar un mapa personal sin Discord. El
 // invitado es un User normal con isGuest=true e identificadores
 // sintéticos; la sesión es el mismo JWT de NextAuth (proveedor «guest»).
@@ -95,18 +97,26 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
   });
 }
 
-// Borra invitados sin actividad. Actividad = lastSeenAt, que se refresca al
-// usar la app (ver touchGuest). Un invitado SÍ puede haber entrado en mapas de
-// otros (por enlace): se borra con el mismo borrado que una cuenta normal. Los
-// que tienen una solicitud de borrado pendiente no se tocan: su borrado pasa por
-// la ejecución manual. Un fallo con uno no para a los demás (se reintenta en la
-// pasada siguiente). Devuelve cuántos se han purgado de verdad.
+// Borra invitados sin actividad. Actividad = lastSeenAt, que se refresca al usar
+// la app o la web (touchGuest; en la web, desde requireRole). Tampoco se borra a
+// quien tiene un mapa en uso: si alguien ha tocado una ruta suya en ese plazo, o
+// ha dejado una línea de auditoría (las rutas caducadas se barren a los 7 días),
+// el mapa lo mantienen otros y se les caería a todos.
+// Un invitado SÍ puede haber entrado en mapas de otros (por enlace): se borra con
+// el mismo borrado que una cuenta normal. Los que tienen una solicitud de borrado
+// pendiente no se tocan: su borrado pasa por la ejecución manual. Un fallo con uno
+// no para a los demás (se reintenta en la pasada siguiente). Devuelve cuántos se
+// han purgado de verdad.
 export async function purgeIdleGuests(now = Date.now()): Promise<number> {
   const cutoff = new Date(now - GUEST_IDLE_MS);
   const idle = await prisma.user.findMany({
     where: {
       isGuest: true,
       OR: [{ lastSeenAt: { lt: cutoff } }, { lastSeenAt: null, createdAt: { lt: cutoff } }],
+      clansCreated: { none: { OR: [
+        { routes: { some: { OR: [{ updatedAt: { gte: cutoff } }, { hops: { some: { updatedAt: { gte: cutoff } } } }] } } },
+        { auditLogs: { some: { createdAt: { gte: cutoff } } } },
+      ] } },
       id: { notIn: (await prisma.accountDeletionRequest.findMany({ where: { status: "PENDING", isGuest: true }, select: { userId: true } }))
         .map((r) => r.userId).filter((id): id is string => id !== null) },
     },
@@ -131,12 +141,4 @@ export async function purgeIdleGuests(now = Date.now()): Promise<number> {
 // aquí para que register() no gane otro import dinámico.
 export function scrubDeletionRecords(now?: Date): Promise<number> {
   return scrubClosedRequests(prisma, now);
-}
-
-// Marca actividad del invitado (como mucho una escritura por hora).
-export async function touchGuest(userId: string): Promise<void> {
-  await prisma.user.updateMany({
-    where: { id: userId, isGuest: true, OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(Date.now() - 60 * 60 * 1000) } }] },
-    data: { lastSeenAt: new Date() },
-  });
 }

@@ -18,6 +18,14 @@ export class BotNotInGuildError extends Error {
   }
 }
 
+// El bot está en el servidor, pero esa persona no (se fue o la echaron).
+export class MemberNotFoundError extends Error {
+  public code = "VIGIL_MEMBER_NOT_FOUND" as const;
+  constructor() {
+    super("Discord user is not a member of the guild");
+  }
+}
+
 type UserRoleResponse = {
   discordRoleIds: string[];
   computedAppRole: AppRole | null;
@@ -58,6 +66,8 @@ async function botFetch<T>(path: string, init?: RequestInit): Promise<T> {
       signal: controller.signal,
     });
     if (res.status === 404) {
+      const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (body?.error?.message === "member-not-found") throw new MemberNotFoundError();
       throw new BotNotInGuildError();
     }
     if (!res.ok) {
@@ -65,7 +75,7 @@ async function botFetch<T>(path: string, init?: RequestInit): Promise<T> {
     }
     return (await res.json()) as T;
   } catch (err) {
-    if (err instanceof BotNotInGuildError) throw err;
+    if (err instanceof BotNotInGuildError || err instanceof MemberNotFoundError) throw err;
     if (err instanceof BotUnavailableError) throw err;
     logger.warn({ err, path }, "vigil bot call failed");
     throw new BotUnavailableError(err);
