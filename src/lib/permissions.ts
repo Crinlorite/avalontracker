@@ -131,9 +131,8 @@ export async function getUserRoleInClan(
     const botResult = await fetchUserRoleFromBot(guildId, user.discordId);
 
     // El bot dice qué roles tiene la persona; qué valen aquí se calcula con los
-    // mapeos de la base, que son los de ahora mismo (el bot los guarda 60 s y
-    // responde lo mismo, null, cuando no los tiene). Sin rol mapeado no hay
-    // acceso: en un clan de Discord no existe otra fuente de rol que el creador.
+    // mapeos de la base. En un clan de Discord el acceso sale solo de ahí, salvo
+    // el de quien lo creó.
     const mapped = resolveAppRole(botResult.discordRoleIds, clan.roleMappings);
     const nextAppRole: AppRole | null = isCreator ? "ADMIN" : mapped;
     const nextRoleSource = isCreator
@@ -183,9 +182,8 @@ export async function getUserRoleInClan(
     // surfaceamos como error explícito en vez de stale para que el API
     // devuelva 412 con CTA "Invita el bot" en lugar del 503 ambiguo.
     const errCode = (err as { code?: string })?.code;
-    // La persona ya no está en el servidor (y quizá se perdió el webhook de
-    // salida): fuera también el rol guardado, o volvería a valer como respaldo
-    // en cuanto el bot dejara de responder.
+    // La persona ya no está en el servidor: el rol guardado se vacía, igual que
+    // con el webhook de salida.
     if (errCode === "VIGIL_MEMBER_NOT_FOUND") {
       const gone: CachedRole = { appRole: null, stale: false, syncedAt: new Date() };
       await prisma.clanMember.updateMany({ where: { userId, clanId }, data: { appRole: null, roleSource: null, lastSyncAt: gone.syncedAt } });

@@ -1,5 +1,5 @@
-// Un invitado que usa la web está activo: la purga de los 30 días no puede llevárselo, ni llevarse el mapa que
-// mantienen otras personas por un enlace de edición.
+// Qué cuenta como actividad de un invitado para la purga de los 30 días: usar la app o la web, y que otras personas
+// usen su mapa por un enlace de edición.
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startTestDb } from "./setup";
 import { discordUser, joinByLink, personalMap, route, zones } from "./deletion-fixtures";

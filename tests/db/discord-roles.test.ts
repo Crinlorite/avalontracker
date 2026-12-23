@@ -1,4 +1,4 @@
-// El rol en un clan de Discord sale de los roles que la persona tiene HOY y de los mapeos de HOY.
+// El rol en un clan de Discord sale de los roles de la persona en el servidor y de los mapeos del clan.
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startTestDb } from "./setup";
 import { discordUser, snowflake } from "./deletion-fixtures";
@@ -35,7 +35,7 @@ async function clanWithMember() {
 const stored = (userId: string, clanId: string) => prisma.clanMember.findUniqueOrThrow({ where: { userId_clanId: { userId, clanId } } });
 
 describe("rol en un clan de Discord", () => {
-  it("al perder el rol en Discord pierde el acceso, también con el bot caído después", async () => {
+  it("sin rol mapeado no hay acceso, responda o no el bot", async () => {
     const { x, clan } = await clanWithMember();
     bot.reply = roles(); perms.invalidateRoleCache(x.id, clan.id);
     await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
@@ -56,7 +56,7 @@ describe("rol en un clan de Discord", () => {
     await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
   });
 
-  it("quien ya no está en el servidor pierde el rol guardado; si el que falta es el bot, no se toca", async () => {
+  it("quien sale del servidor se queda sin rol; si el que falta es el bot, el rol se conserva", async () => {
     const { x, clan } = await clanWithMember();
     bot.reply = notFound("guild-not-found"); perms.invalidateRoleCache(x.id, clan.id);
     await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "BOT_NOT_IN_GUILD" });
