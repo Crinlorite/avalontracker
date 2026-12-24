@@ -231,7 +231,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                     </td>
                     {hasActions && (
                       <td className="px-3 py-3 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap md:flex-wrap">
                           {canEdit && (
                             <button
                               onClick={() => { setPushTarget(r); setHeaderDraft(""); }}

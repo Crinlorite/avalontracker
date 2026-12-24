@@ -48,28 +48,29 @@ export default function MembersPage() {
         <table className="w-full text-sm">
           <thead className="bg-slate-900">
             <tr>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.user")}</th>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.role")}</th>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.joined")}</th>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.lastSync")}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.user")}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.role")}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.joined")}</th>
+              <th className="whitespace-nowrap px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.lastSync")}</th>
               {amAdmin && <th />}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800">
             {members.map((m) => (
               <tr key={m.id}>
-                <td className="flex items-center gap-3 px-3 py-2">
-                  <Image src={m.user.avatarUrl} alt="" width={32} height={32} className="rounded-full" />
-
-                  <div>
-                    <div className="font-medium text-white">
-                      {m.user.displayName ?? m.user.globalNickname ?? m.user.discordUsername}
+                <td className="px-3 py-2">
+                  <div className="flex items-center gap-3 whitespace-nowrap">
+                    <Image src={m.user.avatarUrl} alt="" width={32} height={32} className="rounded-full" />
+                    <div>
+                      <div className="font-medium text-white">
+                        {m.user.displayName ?? m.user.globalNickname ?? m.user.discordUsername}
+                      </div>
+                      <div className="text-xs text-slate-500">@{m.user.discordUsername}</div>
                     </div>
-                    <div className="text-xs text-slate-500">@{m.user.discordUsername}</div>
                   </div>
                 </td>
                 <td className="px-3 py-2">
-                  <span className={`rounded px-2 py-0.5 text-xs ${roleBadgeColor(m.appRole)}`}>{roleLabel(m.appRole, t)}</span>
+                  <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${roleBadgeColor(m.appRole)}`}>{roleLabel(m.appRole, t)}</span>
                 </td>
                 <td className="px-3 py-2 text-slate-400">{new Date(m.joinedAt).toLocaleDateString(lang)}</td>
                 <td className="px-3 py-2 text-slate-500">{m.lastSyncAt ? new Date(m.lastSyncAt).toLocaleString(lang) : "—"}</td>
@@ -86,7 +87,7 @@ export default function MembersPage() {
                           <button onClick={() => setEditing(null)} className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300">X</button>
                         </span>
                       ) : (
-                        <button onClick={() => { setEditing(m.id); setNewName(m.user.displayName ?? ""); }} className="text-xs text-indigo-400 hover:text-indigo-300">
+                        <button onClick={() => { setEditing(m.id); setNewName(m.user.displayName ?? ""); }} className="whitespace-nowrap text-xs text-indigo-400 hover:text-indigo-300">
                           {t("members.rename")}
                         </button>
                       )

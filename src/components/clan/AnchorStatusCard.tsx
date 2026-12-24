@@ -142,7 +142,7 @@ export function AnchorStatusCard({
 
             <div>
               <span className="text-sm text-slate-300">{t("anchorStatus.securityLevel")}</span>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {(Object.keys(LEVEL_META) as SecurityLevel[]).map((lv) => {
                   const m = LEVEL_META[lv];
                   const active = draftLevel === lv;

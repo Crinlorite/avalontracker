@@ -92,15 +92,15 @@ export function CreateRouteModal({
         <div className="space-y-3">
           {hops.map((h, i) => (
             <div key={i} className="grid grid-cols-12 gap-2 rounded border border-slate-800 bg-slate-950 p-3">
-              <div className="col-span-5">
+              <div className="col-span-6 sm:col-span-5">
                 <div className="text-xs text-slate-400">{t("routeForm.from")}</div>
                 <ZoneAutocomplete value={h.fromZone} onChange={(v) => setHop(i, { fromZone: v })} disabled={i > 0} />
               </div>
-              <div className="col-span-5">
+              <div className="col-span-6 sm:col-span-5">
                 <div className="text-xs text-slate-400">{t("routeForm.to")}</div>
                 <ZoneAutocomplete value={h.toZone} onChange={(v) => setHop(i, { toZone: v })} />
               </div>
-              <div className="col-span-2 flex flex-col">
+              <div className="col-span-12 flex flex-col sm:col-span-2">
                 <div className="text-xs text-slate-400">{t("routeForm.size")}</div>
                 <select value={h.portalSize} onChange={(e) => setHop(i, { portalSize: Number(e.target.value) as 7 | 20 })}
                   className="rounded border border-slate-700 bg-slate-950 px-2 py-2 text-white">
