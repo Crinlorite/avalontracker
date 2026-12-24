@@ -43,7 +43,7 @@ export default function MembersPage() {
         <h1 className="text-2xl font-bold text-white">Miembros ({members.length})</h1>
       </PageHeader>
 
-      <div className="overflow-hidden rounded-lg border border-slate-800">
+      <div className="overflow-x-auto rounded-lg border border-slate-800">
         <table className="w-full text-sm">
           <thead className="bg-slate-900">
             <tr>

@@ -55,7 +55,7 @@ export default function AuditPage() {
 
       {(data?.data.length ?? 0) > 0 && (
         <>
-          <div className="overflow-hidden rounded-lg border border-slate-800">
+          <div className="overflow-x-auto rounded-lg border border-slate-800">
             <table className="w-full text-sm">
               <thead className="bg-slate-900">
                 <tr>

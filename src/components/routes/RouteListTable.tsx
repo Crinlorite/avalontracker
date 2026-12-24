@@ -180,7 +180,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
       {pathRoutes.length === 0 ? (
         <div className="rounded-lg border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">Sin rutas activas.</div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-slate-800">
+        <div className="overflow-x-auto rounded-lg border border-slate-800">
           <table className="w-full text-sm">
             <thead className="bg-slate-900">
               <tr>
