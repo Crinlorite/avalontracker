@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { AppFooter } from "@/components/layout/AppFooter";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { SidebarToggleProvider } from "@/components/layout/SidebarToggleContext";
 import { VigilHealthBanner } from "@/components/layout/VigilHealthBanner";
@@ -45,37 +45,7 @@ export default async function AuthLayout({
             <DeletionBanner />
             {children}
           </div>
-        <footer className="border-t border-slate-800/60 px-4 py-6 text-center text-xs text-slate-500">
-          <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-            <Link href="/feedback" className="hover:text-slate-300">📝 Feedback</Link>
-            <span aria-hidden className="text-slate-700">·</span>
-            <a href="https://royalforge.app" target="_blank" rel="noopener noreferrer" className="hover:text-slate-300">
-              🛡️ Royal Forge
-            </a>
-            <span aria-hidden className="text-slate-700">·</span>
-            <Link href="/legal/terms" className="hover:text-slate-300">Términos</Link>
-            <span aria-hidden className="text-slate-700">·</span>
-            <Link href="/legal/aviso-legal" className="hover:text-slate-300">Aviso legal</Link>
-            <span aria-hidden className="text-slate-700">·</span>
-            <Link href="/legal/privacy" className="hover:text-slate-300">Privacidad</Link>
-          </nav>
-            <p className="mt-3 text-base font-semibold text-slate-300">
-              Avalon Tracker
-              <span className="font-normal text-slate-500"> · by </span>
-              <a
-                href="https://crintech.pro"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-indigo-400 underline-offset-2 hover:underline"
-              >
-                Crintech Studios
-              </a>
-            </p>
-            <p className="mt-2">
-              Albion Online es una marca de Sandbox Interactive GmbH. Avalon Tracker es una herramienta de fans sin
-              afiliación oficial.
-            </p>
-          </footer>
+          <AppFooter />
         </main>
       </div>
     </SidebarToggleProvider>

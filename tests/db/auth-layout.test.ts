@@ -8,6 +8,7 @@ const session = vi.hoisted(() => ({ current: null as null | { user: { id?: strin
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => session.current) }));
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: ReactNode }) => createElement("a", { href }, children) }));
 vi.mock("@/components/layout/Sidebar", () => ({ Sidebar: () => createElement("nav", { "data-sidebar": "" }) }));
+vi.mock("@/components/layout/AppFooter", () => ({ AppFooter: () => null }));
 vi.mock("@/components/layout/VigilHealthBanner", () => ({ VigilHealthBanner: () => null }));
 vi.mock("@/components/layout/SidebarToggleContext", () => ({ SidebarToggleProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/account/DeletionBanner", () => ({ DeletionBanner: () => createElement("div", { "data-deletion-banner": "" }) }));
