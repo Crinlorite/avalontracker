@@ -18,6 +18,8 @@ import { ViewToggle } from "@/components/clan/ViewToggle";
 import { canCreate, canDelete } from "@/lib/role-ui";
 import { AnchorStatusCard } from "@/components/clan/AnchorStatusCard";
 import type { AppRole } from "@/generated/prisma/client";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 // Discriminated union: el menú contextual cambia opciones según
 // dónde fue el click derecho (zona / edge / timer).
@@ -50,12 +52,14 @@ function buildContextMenuOptions({
   anchorName,
   myRole,
   actions,
+  t,
 }: {
   state: ContextMenuState;
   routes: RouteView[];
   anchorName: string | null;
   myRole: AppRole | null;
   actions: ContextMenuActions;
+  t: (key: string, vars?: Record<string, string | number>) => string;
 }): ContextMenuOption[] {
   if (state.kind === "node") {
     const zone = state.zoneName;
@@ -70,19 +74,19 @@ function buildContextMenuOptions({
     if (canCreate(myRole)) {
       opts.push({
         icon: "+",
-        label: "Nueva ruta desde aquí",
+        label: t("map.newRouteHere"),
         onClick: () => actions.startNewRoute(zone),
       });
       if (routesHere.length === 1) {
         opts.push({
           icon: "🌿",
-          label: `Ramificar desde ${zone}`,
+          label: t("map.branchFrom", { zone }),
           onClick: () => actions.branchInRoute(routesHere[0], zone),
         });
       } else if (routesHere.length > 1) {
         opts.push({
           icon: "🌿",
-          label: `Ramificar (${routesHere.length} rutas) …`,
+          label: t("map.branchMany", { count: routesHere.length }),
           onClick: () => actions.openSidePanel(zone),
         });
       }
@@ -115,8 +119,8 @@ function buildContextMenuOptions({
           icon: "🗑",
           variant: "danger",
           label: downstream > 0
-            ? `Borrar hop a ${zone} (+${downstream} siguientes)`
-            : `Borrar hop a ${zone}`,
+            ? t("map.deleteHopToMore", { zone, count: downstream })
+            : t("map.deleteHopTo", { zone }),
           onClick: () => actions.deleteHopsCascadeAtZone(zone),
         });
       }
@@ -139,7 +143,7 @@ function buildContextMenuOptions({
       opts.push({
         icon: "🗑",
         variant: "danger",
-        label: "Borrar este hop",
+        label: t("map.deleteThisHop"),
         onClick: () => actions.deleteHop(state.routeId, state.hop),
       });
     }
@@ -167,6 +171,7 @@ type MemberRow = { userId: string; appRole: AppRole | null };
 
 export default function ClanGraphPage() {
   const { clanId } = useParams() as { clanId: string };
+  const { t, lang } = useLanguage();
   const { clan } = useClan(clanId);
   const { routes, isLoading } = useClanRoutes(clanId);
   const { me } = useMe();
@@ -196,17 +201,17 @@ export default function ClanGraphPage() {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j?.error?.message ?? "Error");
+        throw new Error(apiErrorText(j, t, lang));
       }
       toast.success(`+${minutes < 60 ? `${minutes}m` : `${minutes / 60}h`}`);
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     }
   }
 
   // Helper: borra una lista de hops del mismo routeId. El endpoint hace
-  // soft-delete (recuperable 2 días desde la papelera).
+  // soft-delete (recuperable desde la papelera, TRASH_TTL_MS).
   async function deleteHops(routeId: string, hopIds: number[], confirmMessage: string) {
     if (!window.confirm(confirmMessage)) return;
     try {
@@ -215,12 +220,12 @@ export default function ClanGraphPage() {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j?.error?.message ?? "Error");
+        throw new Error(apiErrorText(j, t, lang));
       }
-      toast.success(hopIds.length === 1 ? "Hop borrado" : `${hopIds.length} hops borrados`);
+      toast.success(t("map.hopsDeleted", { count: hopIds.length }));
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     }
   }
 
@@ -270,7 +275,7 @@ export default function ClanGraphPage() {
   // fitView/maxZoom en ClanGraph, el grafo es usable en mobile aunque
   // sea pequeño (pinch-zoom de React Flow lo amplía).
 
-  if (isLoading) return <div className="text-slate-400">Cargando grafo…</div>;
+  if (isLoading) return <div className="text-slate-400">{t("map.loading")}</div>;
 
   // anchor: clan.anchorZone trae el metadata completo del API — lo usamos
   // tanto para el label del header como para inyectar el nodo en el grafo
@@ -291,7 +296,7 @@ export default function ClanGraphPage() {
           <HamburgerButton />
           <div>
             <h1 className="text-2xl font-bold text-white">{clan?.name ?? "…"}</h1>
-            <p className="text-xs text-slate-500">{routes.length} rutas activas · anchor: {anchorName ?? "—"}</p>
+            <p className="text-xs text-slate-500">{t("map.subtitle", { count: routes.length, anchor: anchorName ?? "—" })}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -300,9 +305,9 @@ export default function ClanGraphPage() {
             <button
               onClick={() => setShowMerge(true)}
               className="rounded bg-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-600"
-              title="Fusionar dos rutas en una sola cadena"
+              title={t("map.mergeHint")}
             >
-              ⛓ Fusionar rutas
+              {t("clan.mergeRoutes")}
             </button>
           )}
           {canCreate(myRole) && (
@@ -310,7 +315,7 @@ export default function ClanGraphPage() {
               onClick={() => { setCreateFromZone(undefined); setShowCreate(true); }}
               className="rounded bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500"
             >
-              + Nueva ruta
+              {t("clan.newRoute")}
             </button>
           )}
         </div>
@@ -342,6 +347,7 @@ export default function ClanGraphPage() {
           routes,
           anchorName: anchor?.name ?? null,
           myRole,
+          t,
           actions: {
             startNewRoute: (z) => { setCreateFromZone(z); setShowCreate(true); },
             branchInRoute: (route, zoneName) => setBranchFrom({ route, zoneName }),
@@ -355,12 +361,12 @@ export default function ClanGraphPage() {
               if (cascade.length === 0) return;
               const downstream = cascade.length - 1;
               const msg = downstream > 0
-                ? `¿Borrar el hop a "${zone}" y los ${downstream} hops siguientes en cadena? Soft-delete recuperable 2 días desde la papelera.`
-                : `¿Borrar el hop a "${zone}"? Soft-delete recuperable 2 días desde la papelera.`;
+                ? t("map.confirmDeleteCascade", { zone, count: downstream })
+                : t("map.confirmDeleteHopTo", { zone });
               deleteHops(route.id, cascade.map((h) => h.id), msg);
             },
             deleteHop: (routeId, hop) => {
-              deleteHops(routeId, [hop.id], `¿Borrar el hop "${hop.fromZone.name}" → "${hop.toZone.name}"? Soft-delete recuperable 2 días desde la papelera.`);
+              deleteHops(routeId, [hop.id], t("map.confirmDeleteHop", { from: hop.fromZone.name, to: hop.toZone.name }));
             },
           },
         });

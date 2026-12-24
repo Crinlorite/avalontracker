@@ -13,9 +13,12 @@ import { RouteShareCard } from "./RouteShareCard";
 import { copyOrDownloadNodeAsPng, captureNodeAsBlob } from "@/lib/routeImageExport";
 import { splitRouteIntoPaths, pathRouteKey } from "@/lib/routePaths";
 import { useParams } from "next/navigation";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText } from "@/lib/api-error-text";
 
 export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole: AppRole | null }) {
   const { clanId } = useParams() as { clanId: string };
+  const { t, lang } = useLanguage();
   const [appendTo, setAppendTo] = useState<RouteView | null>(null);
   const [mergeInto, setMergeInto] = useState<RouteView | null>(null);
   const [pushingId, setPushingId] = useState<string | null>(null);
@@ -26,7 +29,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
   const shareCardRef = useRef<HTMLDivElement>(null);
 
   // (botón "Disable" quitado: el flujo correcto es Borrar → soft-delete
-  // recuperable 2 días, no un estado intermedio "deshabilitada".)
+  // recuperable desde la papelera, no un estado intermedio "deshabilitada".)
 
   // Borrado consciente del split en paths:
   // - Si la fila representa una Route entera (sin bifurcaciones, o
@@ -43,7 +46,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
     let exclusiveCount = 0;
 
     if (isFullRoute) {
-      confirmMsg = "¿Borrar esta ruta? Quedará en papelera 7 días antes del borrado definitivo.";
+      confirmMsg = t("routes.confirmDelete");
       url = `/api/clans/${clanId}/routes/${pathRoute.id}`;
     } else {
       // Hops únicos de este path (no en ningún hermano).
@@ -54,21 +57,21 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
       }
       const exclusive = pathRoute.hops.map((h) => h.id).filter((id) => !otherHopIds.has(id));
       if (exclusive.length === 0) {
-        toast.error("Este camino comparte todos sus hops con otros — no hay nada exclusivo que borrar");
+        toast.error(t("routes.nothingExclusive"));
         return;
       }
       exclusiveCount = exclusive.length;
-      confirmMsg = `¿Borrar este camino? (${exclusiveCount} hop${exclusiveCount > 1 ? "s" : ""} único${exclusiveCount > 1 ? "s" : ""}; recuperable 2 días, el resto de la ruta intacto)`;
+      confirmMsg = t("routes.confirmDeletePath", { count: exclusiveCount });
       url = `/api/clans/${clanId}/routes/${pathRoute.id}?hops=${exclusive.join(",")}`;
     }
 
     if (!confirm(confirmMsg)) return;
     const res = await fetch(url, { method: "DELETE" });
     if (res.ok) {
-      toast.success(isFullRoute ? "Ruta borrada" : `Camino borrado (${exclusiveCount} hop${exclusiveCount > 1 ? "s" : ""})`);
+      toast.success(isFullRoute ? t("routes.deleted") : t("routes.pathDeleted", { count: exclusiveCount }));
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
     } else {
-      toast.error("Error");
+      toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "audit.deleteError"));
     }
   }
 
@@ -114,14 +117,14 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(body?.error?.message ?? "Error enviando a Discord");
+        toast.error(apiErrorText(body, t, lang, "routes.sendError"));
       } else if (imageBlob && body?.imageSent === false) {
-        toast.success("Ruta enviada (imagen no se pudo subir)");
+        toast.success(t("routes.sentNoImage"));
       } else {
-        toast.success(imageBlob ? "Ruta + imagen enviadas a Discord" : "Enviada a Discord");
+        toast.success(t(imageBlob ? "routes.sentWithImage" : "routes.sent"));
       }
     } catch {
-      toast.error("Error de red");
+      toast.error(t("toast.networkError"));
     } finally {
       setPushingId(null);
     }
@@ -139,11 +142,11 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
       const result = await copyOrDownloadNodeAsPng(shareCardRef.current, `route-${route.id}`);
       toast.success(
         result === "clipboard"
-          ? "Imagen copiada — pega con Ctrl+V en Discord"
-          : "Imagen descargada (clipboard no disponible)",
+          ? t("routes.imageCopied")
+          : t("routes.imageDownloaded"),
       );
     } catch (err) {
-      toast.error("Error generando imagen");
+      toast.error(t("routes.imageError"));
       console.warn("copyAsImage:", err);
     } finally {
       setImageRoute(null);
@@ -178,16 +181,16 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
   return (
     <div className="space-y-4">
       {pathRoutes.length === 0 ? (
-        <div className="rounded-lg border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">Sin rutas activas.</div>
+        <div className="rounded-lg border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">{t("routes.empty")}</div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-slate-800">
           <table className="w-full text-sm">
             <thead className="bg-slate-900">
               <tr>
-                <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">Cadena</th>
-                <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">Creada por</th>
-                <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">Próximo vencimiento</th>
-                {hasActions && <th className="px-3 py-2 text-right text-xs uppercase text-slate-400">Acciones</th>}
+                <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("routes.col.chain")}</th>
+                <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("routes.col.createdBy")}</th>
+                <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("routes.col.nextExpiry")}</th>
+                {hasActions && <th className="px-3 py-2 text-right text-xs uppercase text-slate-400">{t("routes.col.actions")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
@@ -234,7 +237,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                               onClick={() => { setPushTarget(r); setHeaderDraft(""); }}
                               disabled={pushingId === r.id}
                               className="rounded bg-indigo-600/80 px-2 py-1 text-xs text-white hover:bg-indigo-500 disabled:opacity-50"
-                              title="Enviar ruta al canal Discord del clan"
+                              title={t("routes.action.discordHint")}
                             >
                               {pushingId === r.id ? "…" : "📨 Discord"}
                             </button>
@@ -244,27 +247,27 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                               onClick={() => copyAsImage(r)}
                               disabled={copyingId === r.id}
                               className="rounded bg-slate-700 px-2 py-1 text-xs text-white hover:bg-slate-600 disabled:opacity-50"
-                              title="Copiar la ruta como imagen al portapapeles (pegar en Discord con Ctrl+V)"
+                              title={t("routes.action.imageHint")}
                             >
-                              {copyingId === r.id ? "…" : "📷 Imagen"}
+                              {copyingId === r.id ? "…" : `📷 ${t("routes.action.image")}`}
                             </button>
                           )}
                           {canAppend && (
                             <button
                               onClick={() => setAppendTo(r)}
                               className="rounded bg-slate-700 px-2 py-1 text-xs text-white hover:bg-slate-600"
-                              title="Añadir hop al final de la ruta"
+                              title={t("routes.action.addHopHint")}
                             >
-                              + Hop
+                              {t("routes.action.addHop")}
                             </button>
                           )}
                           {canMerge && routes.length > 1 && (
                             <button
                               onClick={() => setMergeInto(r)}
                               className="rounded bg-slate-700 px-2 py-1 text-xs text-white hover:bg-slate-600"
-                              title="Fusionar otra ruta dentro de esta"
+                              title={t("routes.action.mergeHint")}
                             >
-                              ⛓ Fusionar
+                              ⛓ {t("routes.action.merge")}
                             </button>
                           )}
                           {canDel && (
@@ -273,11 +276,11 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                               className="text-xs text-red-400 hover:text-red-300"
                               title={
                                 (pathsByRoute.get(r.id)?.length ?? 1) > 1
-                                  ? "Borrar este camino (preserva los hermanos)"
-                                  : "Borrar la ruta completa"
+                                  ? t("routes.action.deletePath")
+                                  : t("routes.action.deleteRoute")
                               }
                             >
-                              Borrar
+                              {t("common.delete")}
                             </button>
                           )}
                         </div>
@@ -319,20 +322,18 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
             onSubmit={(e) => { e.preventDefault(); confirmPush(); }}
             className="w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
           >
-            <h2 className="text-lg font-bold text-white">Enviar a Discord</h2>
+            <h2 className="text-lg font-bold text-white">{t("push.title")}</h2>
             <p className="text-xs text-slate-400">
-              Se mostrará como <span className="font-bold text-slate-200">título grande</span> encima del embed.
-              Si empiezas el texto con <code className="rounded bg-slate-800 px-1">##</code> o{" "}
-              <code className="rounded bg-slate-800 px-1">###</code> usarás un tamaño menor. Déjalo vacío para no añadir encabezado.
+              {t("push.help")}
             </p>
             <label className="block">
-              <span className="text-sm text-slate-300">Encabezado (opcional)</span>
+              <span className="text-sm text-slate-300">{t("push.heading")}</span>
               <input
                 autoFocus
                 value={headerDraft}
                 onChange={(e) => setHeaderDraft(e.target.value)}
                 maxLength={100}
-                placeholder="Ej: Thetford Portal"
+                placeholder={t("push.placeholder")}
                 className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white"
               />
               <span className="mt-1 block text-right text-[10px] text-slate-500">{headerDraft.length}/100</span>
@@ -343,13 +344,13 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                 onClick={() => { setPushTarget(null); setHeaderDraft(""); }}
                 className="rounded border border-slate-700 px-4 py-2 text-sm text-slate-300"
               >
-                Cancelar
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
               >
-                Enviar
+                {t("common.send")}
               </button>
             </div>
           </form>

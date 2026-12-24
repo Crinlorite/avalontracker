@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { mutate } from "swr";
 import { ZoneAutocomplete } from "@/components/zones/ZoneAutocomplete";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 type HopInput = { fromZone: string; toZone: string; portalSize: 7 | 20; hours: number; minutes: number };
 
@@ -14,6 +16,7 @@ export function CreateRouteModal({
   clanId: string; onClose: () => void; onCreated: () => void;
   defaultFromZone?: string;
 }) {
+  const { t, lang } = useLanguage();
   const [hops, setHops] = useState<HopInput[]>([newHop(defaultFromZone ?? "")]);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -46,9 +49,9 @@ export function CreateRouteModal({
   function validate(): string | null {
     for (let i = 0; i < hops.length; i++) {
       const h = hops[i];
-      if (!h.fromZone.trim() || !h.toZone.trim()) return `Hop ${i + 1}: zonas obligatorias`;
-      if (h.hours === 0 && h.minutes === 0) return `Hop ${i + 1}: duración > 0`;
-      if (i > 0 && h.fromZone !== hops[i - 1].toZone) return `Hop ${i + 1}: cadena rota (${hops[i - 1].toZone} → ${h.fromZone})`;
+      if (!h.fromZone.trim() || !h.toZone.trim()) return t("routeForm.hopN", { n: i + 1, problem: t("routeForm.needZones") });
+      if (h.hours === 0 && h.minutes === 0) return t("routeForm.hopN", { n: i + 1, problem: t("routeForm.needTime") });
+      if (i > 0 && h.fromZone !== hops[i - 1].toZone) return t("routeForm.hopN", { n: i + 1, problem: t("routeForm.brokenChain", { from: hops[i - 1].toZone, to: h.fromZone }) });
     }
     return null;
   }
@@ -70,12 +73,12 @@ export function CreateRouteModal({
     };
     try {
       const res = await fetch(`/api/clans/${clanId}/routes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) { const j = await res.json().catch(() => null); throw new Error(j?.error?.message ?? "Error al crear ruta"); }
-      toast.success("Ruta creada");
+      if (!res.ok) { const j = await res.json().catch(() => null); throw new Error(apiErrorText(j, t, lang, "routeForm.createError")); }
+      toast.success(t("routeForm.created"));
       mutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
       onCreated();
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     } finally {
       setSubmitting(false);
     }
@@ -84,21 +87,21 @@ export function CreateRouteModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto">
       <form onSubmit={submit} className="w-full max-w-3xl my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6">
-        <h2 className="text-xl font-bold text-white">Nueva ruta</h2>
+        <h2 className="text-xl font-bold text-white">{t("routeForm.newTitle")}</h2>
 
         <div className="space-y-3">
           {hops.map((h, i) => (
             <div key={i} className="grid grid-cols-12 gap-2 rounded border border-slate-800 bg-slate-950 p-3">
               <div className="col-span-5">
-                <div className="text-xs text-slate-400">Desde</div>
+                <div className="text-xs text-slate-400">{t("routeForm.from")}</div>
                 <ZoneAutocomplete value={h.fromZone} onChange={(v) => setHop(i, { fromZone: v })} disabled={i > 0} />
               </div>
               <div className="col-span-5">
-                <div className="text-xs text-slate-400">Hasta</div>
+                <div className="text-xs text-slate-400">{t("routeForm.to")}</div>
                 <ZoneAutocomplete value={h.toZone} onChange={(v) => setHop(i, { toZone: v })} />
               </div>
               <div className="col-span-2 flex flex-col">
-                <div className="text-xs text-slate-400">Tamaño</div>
+                <div className="text-xs text-slate-400">{t("routeForm.size")}</div>
                 <select value={h.portalSize} onChange={(e) => setHop(i, { portalSize: Number(e.target.value) as 7 | 20 })}
                   className="rounded border border-slate-700 bg-slate-950 px-2 py-2 text-white">
                   <option value={7}>7p</option>
@@ -106,7 +109,7 @@ export function CreateRouteModal({
                 </select>
               </div>
               <div className="col-span-12 flex flex-wrap items-end gap-2">
-                <label className="text-xs text-slate-400">Duración
+                <label className="text-xs text-slate-400">{t("routeForm.duration")}
                   <div className="mt-1 flex gap-1">
                     {/* type=text + inputMode=numeric: sin spinners up/down,
                         teclado numérico en móvil, y el usuario puede borrar
@@ -136,7 +139,7 @@ export function CreateRouteModal({
                     +{m < 60 ? `${m}m` : `${m / 60}h`}
                   </button>
                 ))}
-                {hops.length > 1 && <button type="button" onClick={() => removeHop(i)} className="ml-auto rounded bg-red-700/50 px-2 py-1 text-xs text-red-200">Quitar</button>}
+                {hops.length > 1 && <button type="button" onClick={() => removeHop(i)} className="ml-auto rounded bg-red-700/50 px-2 py-1 text-xs text-red-200">{t("routeForm.remove")}</button>}
               </div>
             </div>
           ))}
@@ -144,20 +147,20 @@ export function CreateRouteModal({
 
         {hops.length < 12 && (
           <button type="button" onClick={addHop} className="w-full rounded border border-dashed border-slate-700 py-2 text-sm text-slate-300 hover:border-indigo-500 hover:text-indigo-400">
-            + Añadir hop
+            + {t("routeForm.addHop")}
           </button>
         )}
 
         <label className="block">
-          <span className="text-sm text-slate-300">Nota (opcional)</span>
+          <span className="text-sm text-slate-300">{t("routeForm.note")}</span>
           <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200}
             className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
         </label>
 
         <div className="flex justify-end gap-2 border-t border-slate-800 pt-4">
-          <button type="button" onClick={onClose} className="rounded border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancelar</button>
+          <button type="button" onClick={onClose} className="rounded border border-slate-700 px-4 py-2 text-sm text-slate-300">{t("common.cancel")}</button>
           <button type="submit" disabled={submitting} className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            {submitting ? "Creando…" : "Crear ruta"}
+            {t(submitting ? "routeForm.creating" : "routeForm.submit")}
           </button>
         </div>
       </form>

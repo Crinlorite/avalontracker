@@ -6,6 +6,8 @@ import type { ClanDetail, SecurityLevel } from "@/hooks/useClan";
 import { canCreate } from "@/lib/role-ui";
 import { SECURITY_LEVEL_META } from "@/lib/security-level";
 import type { AppRole } from "@/generated/prisma/client";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 // Umbral de "info rancia": pasadas 3h sin actualizar el parte de
 // seguridad la UI lo marca como sospechoso. Al fin y al cabo en Avalon
@@ -14,21 +16,22 @@ const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
 
 const LEVEL_META = SECURITY_LEVEL_META;
 
-function formatRelative(iso: string): string {
+function formatRelative(iso: string, t: (key: string, vars?: Record<string, string | number>) => string): string {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
   const min = Math.floor(diffMs / 60_000);
-  if (min < 1) return "ahora mismo";
-  if (min < 60) return `hace ${min}m`;
+  if (min < 1) return t("time.now");
+  if (min < 60) return t("time.minutesAgo", { m: min });
   const h = Math.floor(min / 60);
-  if (h < 24) return `hace ${h}h ${min % 60}m`;
+  if (h < 24) return t("time.hoursAgo", { h, m: min % 60 });
   const days = Math.floor(h / 24);
-  return `hace ${days}d`;
+  return t("time.daysAgo", { d: days });
 }
 
 export function AnchorStatusCard({
   clan, myRole,
 }: { clan: ClanDetail; myRole: AppRole | null }) {
+  const { t, lang } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [draftLevel, setDraftLevel] = useState<SecurityLevel | "">(clan.anchorSecurityLevel ?? "");
   const [draftNotes, setDraftNotes] = useState(clan.anchorNotes ?? "");
@@ -60,13 +63,13 @@ export function AnchorStatusCard({
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j?.error?.message ?? "Error");
+        throw new Error(apiErrorText(j, t, lang));
       }
-      toast.success("Estado actualizado");
+      toast.success(t("anchorStatus.savedToast"));
       globalMutate(`/api/clans/${clan.id}`);
       setEditing(false);
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     } finally {
       setSaving(false);
     }
@@ -88,17 +91,17 @@ export function AnchorStatusCard({
             boxShadow: meta && !isStale ? `0 0 8px ${meta.color}80` : "none",
             opacity: isStale ? 0.5 : 1,
           }}
-          title={meta?.label ?? "Sin información"}
+          title={t(meta?.labelKey ?? "anchorStatus.noInfo")}
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-sm font-semibold text-white">
-              {meta?.label ?? "Sin parte de seguridad"}
+              {t(meta?.labelKey ?? "anchorStatus.noReport")}
             </span>
             {lastUpdate && (
               <span className={`text-xs ${isStale ? "text-amber-400" : "text-slate-500"}`}>
-                {formatRelative(lastUpdate.toISOString())}
-                {isStale && <span className="ml-1">⚠ rancio</span>}
+                {formatRelative(lastUpdate.toISOString(), t)}
+                {isStale && <span className="ml-1">⚠ {t("anchorStatus.stale")}</span>}
               </span>
             )}
           </div>
@@ -108,7 +111,7 @@ export function AnchorStatusCard({
             </p>
           ) : (
             <p className="mt-1 text-xs italic text-slate-500">
-              Sin notas. {canEdit && "Click 'Actualizar' para reportar gankers, equipos vistos, actividad."}
+              {t(canEdit ? "anchorStatus.placeholderEmpty" : "anchorStatus.noNotes")}
             </p>
           )}
         </div>
@@ -117,7 +120,7 @@ export function AnchorStatusCard({
             onClick={openEditor}
             className="flex-shrink-0 rounded border border-slate-700 px-2 py-1 text-xs text-slate-200 hover:bg-slate-800"
           >
-            Actualizar
+            {t("anchorStatus.update")}
           </button>
         )}
       </div>
@@ -132,14 +135,13 @@ export function AnchorStatusCard({
             onSubmit={(e) => { e.preventDefault(); save(); }}
             className="w-full max-w-lg space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
           >
-            <h2 className="text-lg font-bold text-white">Actualizar parte del anchor</h2>
+            <h2 className="text-lg font-bold text-white">{t("anchorStatus.modalTitle")}</h2>
             <p className="text-xs text-slate-400">
-              Tu update marca la hora actual como última revisión. Pasadas 3h sin actualizar
-              el parte se considera rancio (warning visual).
+              {t("anchorStatus.modalSubtitle")}
             </p>
 
             <div>
-              <span className="text-sm text-slate-300">Nivel de seguridad</span>
+              <span className="text-sm text-slate-300">{t("anchorStatus.securityLevel")}</span>
               <div className="mt-2 flex gap-2">
                 {(Object.keys(LEVEL_META) as SecurityLevel[]).map((lv) => {
                   const m = LEVEL_META[lv];
@@ -160,7 +162,7 @@ export function AnchorStatusCard({
                         className="mr-2 inline-block h-3 w-3 rounded-full align-middle"
                         style={{ background: m.color }}
                       />
-                      {m.label}
+                      {t(m.labelKey)}
                     </button>
                   );
                 })}
@@ -171,21 +173,21 @@ export function AnchorStatusCard({
                   onClick={() => setDraftLevel("")}
                   className="mt-2 text-xs text-slate-500 underline hover:text-slate-300"
                 >
-                  Limpiar nivel
+                  {t("anchorStatus.clearLevel")}
                 </button>
               )}
             </div>
 
             <label className="block">
               <span className="text-sm text-slate-300">
-                Parte (gankers, equipos, actividad — texto libre)
+                {t("anchorStatus.notes")}
               </span>
               <textarea
                 value={draftNotes}
                 onChange={(e) => setDraftNotes(e.target.value)}
                 rows={5}
                 maxLength={500}
-                placeholder="Ej: 2 gankers vistos zona N, equipo de daga + arco T7. Hace 20m volaron hacia Mists Portal."
+                placeholder={t("anchorStatus.notesPlaceholder")}
                 className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
               />
               <span className="mt-1 block text-right text-[10px] text-slate-500">
@@ -199,14 +201,14 @@ export function AnchorStatusCard({
                 onClick={() => setEditing(false)}
                 className="rounded border border-slate-700 px-4 py-2 text-sm text-slate-300"
               >
-                Cancelar
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 disabled={saving}
                 className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
               >
-                {saving ? "Guardando…" : "Guardar parte"}
+                {t(saving ? "anchorStatus.saving" : "anchorStatus.save")}
               </button>
             </div>
           </form>

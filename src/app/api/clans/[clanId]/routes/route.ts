@@ -131,7 +131,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   const zones = await prisma.zone.findMany({ where: { name: { in: [...zoneNames] } } });
   const byName = new Map(zones.map((z) => [z.name, z.id]));
   for (const n of zoneNames) if (!byName.has(n)) {
-    return apiError("VALIDATION_ERROR", 400, `Zona desconocida: ${n}`);
+    return apiError("VALIDATION_ERROR", 400, `Zona desconocida: ${n}`, { zone: n });
   }
 
   // Pre-check: dentro del payload, si vienen dos hops con el mismo

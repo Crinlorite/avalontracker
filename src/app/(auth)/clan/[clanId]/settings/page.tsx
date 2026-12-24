@@ -11,14 +11,16 @@ import { ConvertToClan } from "@/components/clan/ConvertToClan";
 import { ShareLinksPanel } from "@/components/clan/ShareLinksPanel";
 import { ZoneAutocomplete } from "@/components/zones/ZoneAutocomplete";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { canAdmin } from "@/lib/role-ui";
+import { canAdmin, roleLabel } from "@/lib/role-ui";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { AppRole } from "@/generated/prisma/client";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 type MemberRow = { userId: string; appRole: AppRole | null };
 
 export default function SettingsPage() {
   const { clanId } = useParams() as { clanId: string };
+  const { t, lang } = useLanguage();
   const router = useRouter();
   const { clan, mutate } = useClan(clanId);
   const { me } = useMe();
@@ -30,7 +32,7 @@ export default function SettingsPage() {
   const [anchorSearch, setAnchorSearch] = useState("");
   const [saving, setSaving] = useState(false);
 
-  if (!clan || !me || membersLoading) return <div className="text-slate-400">Cargando…</div>;
+  if (!clan || !me || membersLoading) return <div className="text-slate-400">{t("common.loading")}</div>;
 
   const myRole = members.find((m) => m.userId === me.id)?.appRole ?? null;
   const allowed = canAdmin(myRole);
@@ -39,24 +41,23 @@ export default function SettingsPage() {
     return (
       <div className="space-y-4">
         <PageHeader>
-          <h1 className="text-2xl font-bold text-white">Configuración de {clan.name}</h1>
+          <h1 className="text-2xl font-bold text-white">{t("settings.title", { name: clan.name })}</h1>
         </PageHeader>
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center">
           <div className="mx-auto mb-3 inline-block rounded-full bg-slate-800 px-3 py-1 text-xs uppercase text-slate-400">
-            Acceso restringido
+            {t("settings.restricted")}
           </div>
           <p className="text-slate-300">
-            La configuración del clan solo está disponible para el rol <strong>Admin</strong>.
+            {t("settings.adminOnly")}
           </p>
           <p className="mt-2 text-sm text-slate-500">
-            Tu rol actual en este clan:{" "}
-            <span className="text-slate-300">{myRole ?? "Sin rol"}</span>
+            {t("settings.yourRole", { role: roleLabel(myRole, t) })}
           </p>
           <Link
             href={`/clan/${clanId}`}
             className="mt-6 inline-block rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
           >
-            Volver al grafo
+            {t("settings.backToMap")}
           </Link>
         </div>
       </div>
@@ -71,11 +72,11 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
       });
-      if (!res.ok) throw new Error("Error al guardar");
-      toast.success("Guardado");
+      if (!res.ok) throw new Error(apiErrorText(await res.json().catch(() => null), t, lang, "settings.saveError"));
+      toast.success(t("toast.saved"));
       mutate();
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     } finally {
       setSaving(false);
     }
@@ -84,33 +85,33 @@ export default function SettingsPage() {
   async function testWebhook() {
     const res = await fetch(`/api/clans/${clanId}/webhook-test`, { method: "POST" });
     const body = await res.json().catch(() => ({}));
-    if (res.ok) toast.success("Mensaje enviado a Discord");
-    else toast.error(body?.error?.message ?? "Error en webhook");
+    if (res.ok) toast.success(t("settings.testSent"));
+    else toast.error(apiErrorText(body, t, lang, "settings.testError"));
   }
 
   async function deleteClan() {
-    if (!confirm(`Escribe el nombre exacto (${clan?.name}) para confirmar`)) return;
+    if (!confirm(t("settings.confirmDelete", { name: clan?.name ?? "" }))) return;
     const res = await fetch(`/api/clans/${clanId}`, { method: "DELETE" });
-    if (res.ok) { toast.success("Clan eliminado"); router.push("/dashboard"); }
-    else toast.error("Error al borrar");
+    if (res.ok) { toast.success(t("settings.clanDeleted", { name: clan?.name ?? "" })); router.push("/dashboard"); }
+    else toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "audit.deleteError"));
   }
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold text-white">Configuración de {clan.name}</h1>
+      <h1 className="text-2xl font-bold text-white">{t("settings.title", { name: clan.name })}</h1>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-6">
-        <h2 className="mb-4 text-lg font-semibold text-white">Identidad</h2>
+        <h2 className="mb-4 text-lg font-semibold text-white">{t("settings.identity")}</h2>
         <div className="space-y-4">
           <label className="block">
-            <span className="text-sm text-slate-300">Nombre</span>
+            <span className="text-sm text-slate-300">{t("settings.name")}</span>
             <div className="mt-1 flex gap-2">
               <input defaultValue={clan.name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-              <button disabled={!name || saving} onClick={() => save({ name })} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">Guardar</button>
+              <button disabled={!name || saving} onClick={() => save({ name })} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">{t("common.save")}</button>
             </div>
           </label>
           {clan.kind !== "PERSONAL" && <div>
-            <span className="text-sm text-slate-300">Guild Discord</span>
+            <span className="text-sm text-slate-300">{t("settings.guild")}</span>
             <div className="mt-1 rounded border border-slate-700 bg-slate-950 px-3 py-2">
               <div className="text-white">{clan.discordGuildName}</div>
               <div className="font-mono text-xs text-slate-500">{clan.discordGuildId}</div>
@@ -120,7 +121,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-6">
-        <h2 className="mb-4 text-lg font-semibold text-white">Webhook Discord</h2>
+        <h2 className="mb-4 text-lg font-semibold text-white">{t("settings.webhook")}</h2>
         <div className="space-y-3">
           <input
             defaultValue={clan.discordWebhookUrl ?? ""}
@@ -129,14 +130,14 @@ export default function SettingsPage() {
             className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white"
           />
           <div className="flex gap-2">
-            <button disabled={saving} onClick={() => save({ discordWebhookUrl: webhook || null })} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white">Guardar</button>
-            <button disabled={!clan.discordWebhookUrl} onClick={testWebhook} className="rounded border border-slate-700 px-3 py-2 text-sm text-slate-200 disabled:opacity-50">Probar</button>
+            <button disabled={saving} onClick={() => save({ discordWebhookUrl: webhook || null })} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white">{t("common.save")}</button>
+            <button disabled={!clan.discordWebhookUrl} onClick={testWebhook} className="rounded border border-slate-700 px-3 py-2 text-sm text-slate-200 disabled:opacity-50">{t("settings.test")}</button>
           </div>
         </div>
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-6">
-        <h2 className="mb-4 text-lg font-semibold text-white">Zona anchor (centro del grafo)</h2>
+        <h2 className="mb-4 text-lg font-semibold text-white">{t("settings.anchor")}</h2>
         <AnchorPicker clanId={clanId} currentAnchor={clan.anchorZone ?? null} onUpdated={() => mutate()} />
       </section>
 
@@ -153,15 +154,15 @@ export default function SettingsPage() {
         </>
       ) : (
         <section>
-          <h2 className="mb-4 text-lg font-semibold text-white">Mapeo de roles Discord</h2>
+          <h2 className="mb-4 text-lg font-semibold text-white">{t("roles.title")}</h2>
           <RoleMappingEditor clanId={clanId} />
         </section>
       )}
 
       <section className="rounded-xl border border-red-900/50 bg-red-950/30 p-6">
-        <h2 className="mb-2 text-lg font-semibold text-red-200">Zona peligrosa</h2>
-        <p className="mb-3 text-sm text-red-300">Eliminar el clan borra todas sus rutas, miembros y mappings. No se puede deshacer.</p>
-        <button onClick={deleteClan} className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500">Eliminar clan</button>
+        <h2 className="mb-2 text-lg font-semibold text-red-200">{t("settings.danger")}</h2>
+        <p className="mb-3 text-sm text-red-300">{t(clan.kind === "PERSONAL" ? "settings.deleteMapHelp" : "settings.deleteClanHelp")}</p>
+        <button onClick={deleteClan} className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500">{t(clan.kind === "PERSONAL" ? "settings.deleteMap" : "settings.deleteClan")}</button>
       </section>
     </div>
   );
@@ -170,6 +171,7 @@ export default function SettingsPage() {
 function AnchorPicker({
   clanId, currentAnchor, onUpdated,
 }: { clanId: string; currentAnchor: ClanAnchorZone | null; onUpdated: () => void }) {
+  const { t, lang } = useLanguage();
   const [zoneName, setZoneName] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -189,12 +191,12 @@ function AnchorPicker({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ anchorZoneId: zoneId }),
       });
-      if (!res.ok) throw new Error("Error al guardar");
-      toast.success(zoneId ? "Anchor actualizado" : "Anchor quitado");
+      if (!res.ok) throw new Error(apiErrorText(await res.json().catch(() => null), t, lang, "settings.saveError"));
+      toast.success(t(zoneId ? "settings.anchorSaved" : "settings.anchorRemoved"));
       setZoneName("");
       onUpdated();
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     } finally {
       setSaving(false);
     }
@@ -202,16 +204,16 @@ function AnchorPicker({
 
   async function setAnchorFromName() {
     const trimmed = zoneName.trim();
-    if (!trimmed) return toast.error("Escribe el nombre de una zona");
+    if (!trimmed) return toast.error(t("settings.anchorNeedName"));
     const zoneId = await resolveZoneIdByName(trimmed);
-    if (!zoneId) return toast.error(`No encuentro una zona llamada "${trimmed}". Usa el autocompletado y selecciona una sugerencia.`);
+    if (!zoneId) return toast.error(t("settings.anchorNotFound", { zone: trimmed }));
     await save(zoneId);
   }
 
   return (
     <div className="space-y-3">
       <div className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
-        <span className="text-slate-400">Anchor actual:</span>{" "}
+        <span className="text-slate-400">{t("settings.anchorCurrent")}</span>{" "}
         {currentAnchor ? (
           <span className="text-white">
             {currentAnchor.name}
@@ -221,18 +223,18 @@ function AnchorPicker({
             )}
           </span>
         ) : (
-          <span className="italic text-slate-500">Sin configurar (el grafo centrará en la primera ruta activa)</span>
+          <span className="italic text-slate-500">{t("settings.anchorNone")}</span>
         )}
       </div>
 
       <div>
-        <span className="text-xs text-slate-400">Nueva zona anchor</span>
+        <span className="text-xs text-slate-400">{t("settings.anchorNew")}</span>
         <div className="mt-1 flex gap-2">
           <div className="flex-1">
             <ZoneAutocomplete
               value={zoneName}
               onChange={setZoneName}
-              placeholder="Escribe el nombre del HO, ciudad, etc. (p. ej. Bridgewatch)"
+              placeholder={t("settings.anchorPlaceholder")}
               disabled={saving}
             />
           </div>
@@ -242,7 +244,7 @@ function AnchorPicker({
             onClick={setAnchorFromName}
             className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            Fijar
+            {t("settings.anchorSet")}
           </button>
           {currentAnchor && (
             <button
@@ -251,12 +253,12 @@ function AnchorPicker({
               onClick={() => save(null)}
               className="rounded border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-50"
             >
-              Quitar
+              {t("common.remove")}
             </button>
           )}
         </div>
         <p className="mt-2 text-xs text-slate-500">
-          Típicamente el HO Avalon del clan o la zona negra desde donde salen la mayoría de rutas. Es el nodo central del grafo.
+          {t("settings.anchorHelp")}
         </p>
       </div>
     </div>

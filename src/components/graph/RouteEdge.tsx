@@ -3,10 +3,12 @@ import { BaseEdge, EdgeLabelRenderer, getStraightPath, type EdgeProps } from "@x
 import { edgeColorForHop, edgeWidthForPortal, edgeDashForHop } from "./graph-colors";
 import { formatCountdown, secondsLeft } from "@/lib/time";
 import type { HopView } from "@/hooks/useClanRoutes";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type RouteEdgeData = { hop: HopView; routeId: string; readOnly?: boolean };
 
 export function RouteEdge(props: EdgeProps) {
+  const { t } = useLanguage();
   const { sourceX, sourceY, targetX, targetY, data } = props;
   const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
   const dMaybe = data as unknown as RouteEdgeData | undefined;
@@ -53,7 +55,7 @@ export function RouteEdge(props: EdgeProps) {
           className={`${d.readOnly ? "" : "cursor-pointer hover:border-slate-500 "}rounded bg-slate-900/90 px-2 py-0.5 text-[10px] font-mono text-white border border-slate-700`}
           onClick={d.readOnly ? undefined : emitTimerClick}
           onContextMenu={d.readOnly ? undefined : emitTimerContextMenu}
-          title={d.readOnly ? undefined : "Click: editar tiempo · Click derecho: añadir tiempos rápido"}
+          title={d.readOnly ? undefined : t("map.timerHint")}
         >
           <span style={{ color }}>{formatCountdown(secondsLeft(d.hop.expiresAt))}</span>
           <span className="mx-1 text-slate-500">·</span>

@@ -8,6 +8,7 @@ import { canCreate } from "@/lib/role-ui";
 import type { RouteView } from "@/hooks/useClanRoutes";
 import type { ZoneSuggestion } from "@/hooks/useZoneSearch";
 import type { AppRole } from "@/generated/prisma/client";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function ZoneSidePanel({
   zoneName, routes, onClose, onCreateFromHere, onBranchFromHere, myRole,
@@ -18,6 +19,7 @@ export function ZoneSidePanel({
   myRole: AppRole | null;
 }) {
   const { clanId } = useParams() as { clanId: string };
+  const { t } = useLanguage();
   const { data: suggestion } = useSWR<ZoneSuggestion[]>(`/api/zones?q=${encodeURIComponent(zoneName)}`);
   const zone = (suggestion ?? []).find((z) => z.name === zoneName);
   const { routing, isLoading: routingLoading } = useZoneRouting(zone?.id ?? null);
@@ -40,30 +42,30 @@ export function ZoneSidePanel({
 
       {(zone?.type === "AVALON" || zone?.type === "ROYAL") && (
         <section className="mb-4 rounded border border-slate-800 bg-slate-900 p-3">
-          <h3 className="mb-2 text-xs uppercase text-slate-400">Pathfinding</h3>
-          {routingLoading && <div className="text-sm text-slate-500">Calculando…</div>}
+          <h3 className="mb-2 text-xs uppercase text-slate-400">{t("zonePanel.pathfinding")}</h3>
+          {routingLoading && <div className="text-sm text-slate-500">{t("zonePanel.calculating")}</div>}
           {!routingLoading && routing && (
             <div className="space-y-1 text-sm">
               {routing.nearestCapital ? (
-                <div>Ciudad más cerca: <span className="font-semibold text-white">{routing.nearestCapital.zone.name}</span> <span className="text-slate-400">({routing.nearestCapital.hops} hops)</span></div>
-              ) : <div className="text-slate-500">Sin ciudad cercana</div>}
+                <div>{t("zonePanel.city")} <span className="font-semibold text-white">{routing.nearestCapital.zone.name}</span> <span className="text-slate-400">{t("zonePanel.hops", { count: routing.nearestCapital.hops })}</span></div>
+              ) : <div className="text-slate-500">{t("zonePanel.noCity")}</div>}
               {zone?.type === "AVALON" && (
                 routing.nearestRoyal ? (
-                  <div>Salida royal: <span className="font-semibold text-white">{routing.nearestRoyal.zone.name}</span> <span className="text-slate-400">({routing.nearestRoyal.hops} hops)</span></div>
-                ) : <div className="text-slate-500">Sin salida royal calculada</div>
+                  <div>{t("zonePanel.royal")} <span className="font-semibold text-white">{routing.nearestRoyal.zone.name}</span> <span className="text-slate-400">{t("zonePanel.hops", { count: routing.nearestRoyal.hops })}</span></div>
+                ) : <div className="text-slate-500">{t("zonePanel.noRoyal")}</div>
               )}
               {routing.nearestRest ? (
-                <div>Rest más cerca: <span className="font-semibold text-white">{routing.nearestRest.zone.name}</span> <span className="text-slate-400">({routing.nearestRest.hops} hops)</span></div>
-              ) : <div className="text-slate-500">Sin rest cercano</div>}
+                <div>{t("zonePanel.rest")} <span className="font-semibold text-white">{routing.nearestRest.zone.name}</span> <span className="text-slate-400">{t("zonePanel.hops", { count: routing.nearestRest.hops })}</span></div>
+              ) : <div className="text-slate-500">{t("zonePanel.noRest")}</div>}
             </div>
           )}
         </section>
       )}
 
       <section className="mb-4 flex-1 overflow-y-auto">
-        <h3 className="mb-2 text-xs uppercase text-slate-400">Rutas que pasan por aquí ({routesHere.length})</h3>
+        <h3 className="mb-2 text-xs uppercase text-slate-400">{t("zonePanel.routes", { count: routesHere.length })}</h3>
         {routesHere.length === 0 ? (
-          <div className="text-sm text-slate-500">Ninguna</div>
+          <div className="text-sm text-slate-500">{t("zonePanel.none")}</div>
         ) : (
           <ul className="space-y-2">
             {routesHere.map((r) => (
@@ -82,9 +84,9 @@ export function ZoneSidePanel({
                   <button
                     onClick={() => onBranchFromHere(r)}
                     className="mt-2 w-full rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
-                    title={`Añadir una rama nueva desde ${zoneName} a esta ruta`}
+                    title={t("zonePanel.branchHint", { zone: zoneName })}
                   >
-                    + Ramificar desde {zoneName}
+                    + {t("map.branchFrom", { zone: zoneName })}
                   </button>
                 )}
                 {canCreateHere && (
@@ -105,7 +107,7 @@ export function ZoneSidePanel({
 
       {canCreateHere && (
         <button onClick={onCreateFromHere} className="rounded bg-indigo-600 px-3 py-2 text-sm font-semibold text-white">
-          + Crear ruta desde aquí
+          + {t("map.newRouteHere")}
         </button>
       )}
     </aside>

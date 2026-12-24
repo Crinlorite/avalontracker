@@ -7,6 +7,8 @@ import { useMe } from "@/hooks/useMe";
 import { canDelete } from "@/lib/role-ui";
 import { PageHeader } from "@/components/layout/PageHeader";
 import type { AppRole } from "@/generated/prisma/client";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText } from "@/lib/api-error-text";
 
 type ZoneInfo = {
   id: number;
@@ -38,15 +40,15 @@ type TrashEvent = {
 type TrashResponse = { events: TrashEvent[]; now: string };
 type MemberRow = { userId: string; appRole: AppRole | null };
 
-function formatRemaining(ms: number): string {
-  if (ms <= 0) return "expira ahora";
+function formatRemaining(ms: number, t: (key: string, vars?: Record<string, string | number>) => string): string {
+  if (ms <= 0) return t("trash.expiresNow");
   const totalMin = Math.floor(ms / 60_000);
   const days = Math.floor(totalMin / (60 * 24));
   const hours = Math.floor((totalMin % (60 * 24)) / 60);
   const mins = totalMin % 60;
-  if (days > 0) return `${days}d ${hours}h restantes`;
-  if (hours > 0) return `${hours}h ${mins}m restantes`;
-  return `${mins}m restantes`;
+  if (days > 0) return t("trash.daysRemaining", { d: days, h: hours });
+  if (hours > 0) return t("trash.hoursRemaining", { h: hours, m: mins });
+  return t("trash.minutesRemaining", { value: mins });
 }
 
 // Color del countdown: verde si > 24h, ámbar 4-24h, rojo si <4h.
@@ -59,6 +61,7 @@ function colorForRemaining(ms: number): string {
 
 export default function TrashPage() {
   const { clanId } = useParams() as { clanId: string };
+  const { t, lang } = useLanguage();
   const { me } = useMe();
   const { data: members = [] } = useSWR<MemberRow[]>(`/api/clans/${clanId}/members`);
   const myRole = members.find((m) => m.userId === me?.id)?.appRole ?? null;
@@ -81,40 +84,39 @@ export default function TrashPage() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(body?.error?.message ?? "Error al restaurar");
+        toast.error(apiErrorText(body, t, lang, "trash.restoreError"));
         return;
       }
       toast.success(
         body?.reactivated
-          ? "Restaurado y reactivado a ACTIVE"
-          : `Restaurado (${body?.restored ?? ev.hops.length} hop${ev.hops.length > 1 ? "s" : ""})`,
+          ? t("trash.restoredActive")
+          : t("trash.restoredHops", { count: body?.restored ?? ev.hops.length }),
       );
       globalMutate(`/api/clans/${clanId}/trash`);
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
     } catch {
-      toast.error("Error de red");
+      toast.error(t("toast.networkError"));
     } finally {
       setRestoringKey(null);
     }
   }
 
-  if (isLoading) return <div className="text-slate-400">Cargando papelera…</div>;
-  if (error) return <div className="text-red-400">Error cargando la papelera</div>;
+  if (isLoading) return <div className="text-slate-400">{t("trash.loading")}</div>;
+  if (error) return <div className="text-red-400">{t("trash.loadError")}</div>;
   const events = data?.events ?? [];
 
   return (
     <div className="space-y-4">
       <PageHeader>
-        <h1 className="text-2xl font-bold text-white">Papelera</h1>
+        <h1 className="text-2xl font-bold text-white">{t("trash.title")}</h1>
         <p className="text-sm text-slate-400">
-          Rutas y caminos borrados (manual o por caducidad de toda la chain). Se eliminan
-          definitivamente tras 7 días desde el borrado. Antes de eso, puedes restaurarlos.
+          {t("trash.subtitle")}
         </p>
       </PageHeader>
 
       {events.length === 0 ? (
         <div className="rounded-lg border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">
-          Papelera vacía 🗑️
+          {t("trash.empty")}
         </div>
       ) : (
         <div className="space-y-3">
@@ -145,18 +147,18 @@ export default function TrashPage() {
                     {/* Meta */}
                     <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                       <span>
-                        Borrada{" "}
-                        {new Date(ev.deletedAt).toLocaleString("es-ES", {
+                        {t("trash.deletedAt")}{" "}
+                        {new Date(ev.deletedAt).toLocaleString(lang, {
                           dateStyle: "short",
                           timeStyle: "short",
                         })}
                       </span>
                       <span>
-                        Origen: <span className="text-slate-300">{ev.createdBy}</span>
+                        {t("routes.col.createdBy")}: <span className="text-slate-300">{ev.createdBy}</span>
                       </span>
                       {isExpired && (
                         <span className="rounded bg-amber-900/40 px-2 py-0.5 text-amber-300">
-                          chain caducada
+                          {t("trash.chainExpired")}
                         </span>
                       )}
                       {ev.routeNotes && (
@@ -168,18 +170,18 @@ export default function TrashPage() {
                     <span
                       className="font-mono text-xs"
                       style={{ color: remainingColor }}
-                      title={`Hard-delete: ${new Date(ev.expiresAt).toLocaleString("es-ES")}`}
+                      title={t("trash.permanentAt", { date: new Date(ev.expiresAt).toLocaleString(lang) })}
                     >
-                      {formatRemaining(ev.remainingMs)}
+                      {formatRemaining(ev.remainingMs, t)}
                     </span>
                     {canRestore && (
                       <button
                         onClick={() => restore(ev)}
                         disabled={restoringKey === key || ev.remainingMs <= 0}
                         className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
-                        title="Restaurar (deshacer borrado)"
+                        title={t("trash.restoreHint")}
                       >
-                        {restoringKey === key ? "…" : "↩ Restaurar"}
+                        {restoringKey === key ? "…" : t("trash.recover")}
                       </button>
                     )}
                   </div>

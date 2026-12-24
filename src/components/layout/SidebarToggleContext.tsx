@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // Contexto compartido entre el Sidebar (que pinta el aside + backdrop)
 // y un HamburgerButton inline (que vive en el header de cada página).
@@ -32,12 +33,13 @@ export function useSidebarToggle(): Ctx {
 // siempre está abierto y no necesita botón.
 export function HamburgerButton({ className = "" }: { className?: string }) {
   const { setOpen } = useSidebarToggle();
+  const { t } = useLanguage();
   return (
     <button
       type="button"
       onClick={() => setOpen(true)}
       className={`rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white hover:bg-slate-800 md:hidden ${className}`}
-      aria-label="Menú"
+      aria-label={t("common.menu")}
     >
       ☰
     </button>

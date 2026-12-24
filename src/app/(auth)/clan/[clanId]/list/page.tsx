@@ -12,11 +12,13 @@ import { ViewToggle } from "@/components/clan/ViewToggle";
 import { HamburgerButton } from "@/components/layout/SidebarToggleContext";
 import { canCreate, canDelete } from "@/lib/role-ui";
 import type { AppRole } from "@/generated/prisma/client";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type MemberRow = { userId: string; appRole: AppRole | null };
 
 export default function ClanListPage() {
   const { clanId } = useParams() as { clanId: string };
+  const { t } = useLanguage();
   const { clan } = useClan(clanId);
   const { routes, isLoading } = useClanRoutes(clanId);
   const { data: members = [] } = useSWR<MemberRow[]>(`/api/clans/${clanId}/members`);
@@ -26,7 +28,7 @@ export default function ClanListPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
 
-  if (isLoading) return <div className="text-slate-400">Cargando…</div>;
+  if (isLoading) return <div className="text-slate-400">{t("common.loading")}</div>;
 
   const canMerge = canDelete(myRole) && routes.length >= 2;
 
@@ -43,29 +45,29 @@ export default function ClanListPage() {
         <HamburgerButton />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-bold text-white md:text-2xl">{clan?.name ?? "…"}</h1>
-          <p className="hidden text-xs text-slate-500 md:block">{routes.length} rutas activas</p>
+          <p className="hidden text-xs text-slate-500 md:block">{t("clan.routesActive", { count: routes.length })}</p>
         </div>
         <ViewToggle clanId={clanId} />
         {canMerge && (
           <button
             onClick={() => setShowMerge(true)}
             className="shrink-0 rounded bg-slate-700 px-2.5 py-1.5 text-sm text-white hover:bg-slate-600 md:px-3"
-            title="Fusionar dos rutas en una sola cadena"
-            aria-label="Fusionar rutas"
+            title={t("map.mergeHint")}
+            aria-label={t("merge.title")}
           >
             <span aria-hidden>⛓</span>
-            <span className="ml-1.5 hidden md:inline">Fusionar rutas</span>
+            <span className="ml-1.5 hidden md:inline">{t("merge.title")}</span>
           </button>
         )}
         {canCreate(myRole) && (
           <button
             onClick={() => setShowCreate(true)}
             className="shrink-0 rounded bg-indigo-600 px-2.5 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500 md:px-3"
-            title="Nueva ruta"
-            aria-label="Nueva ruta"
+            title={t("routeForm.newTitle")}
+            aria-label={t("routeForm.newTitle")}
           >
             <span aria-hidden>+</span>
-            <span className="ml-1 hidden md:inline">Nueva ruta</span>
+            <span className="ml-1 hidden md:inline">{t("routeForm.newTitle")}</span>
           </button>
         )}
       </header>

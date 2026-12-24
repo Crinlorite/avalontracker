@@ -27,7 +27,7 @@ export async function POST(_req: Request, { params }: RouteParams) {
   if (!rl.ok) return apiError("RATE_LIMITED", 429, "Demasiadas peticiones", { retryAfterMs: rl.retryAfterMs });
 
   const clan = await prisma.clan.findUnique({ where: { id: clanId }, select: { discordWebhookUrl: true } });
-  if (!clan?.discordWebhookUrl) return apiError("VALIDATION_ERROR", 400, "Webhook no configurado");
+  if (!clan?.discordWebhookUrl) return apiError("VALIDATION_ERROR", 400, "Webhook no configurado", { reason: "NO_WEBHOOK" });
 
   // Anti-SSRF: descarta cualquier URL que no sea Discord (defensa en
   // profundidad por si en BD hay un valor antiguo sin validar).

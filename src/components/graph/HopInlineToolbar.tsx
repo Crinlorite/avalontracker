@@ -5,11 +5,14 @@ import { mutate as globalMutate } from "swr";
 import type { HopView } from "@/hooks/useClanRoutes";
 import type { AppRole } from "@/generated/prisma/client";
 import { canCreate, canDelete } from "@/lib/role-ui";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 export function HopInlineToolbar({
   clanId, routeId, hop, myRole,
 }: { clanId: string; routeId: string; hop: HopView; myRole: AppRole | null }) {
   const [busy, setBusy] = useState(false);
+  const { t, lang } = useLanguage();
 
   // No cerramos el panel en cada acción — el usuario quiere poder
   // hacer múltiples clicks consecutivos (e.g., +30m tres veces) sin
@@ -23,21 +26,21 @@ export function HopInlineToolbar({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error("Error");
-      toast.success("Actualizado");
+      if (!res.ok) throw new Error(apiErrorText(await res.json().catch(() => null), t, lang));
+      toast.success(t("hop.updated"));
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     } finally { setBusy(false); }
   }
 
   async function del() {
-    if (!confirm("¿Borrar este hop?")) return;
+    if (!confirm(t("hop.confirmDelete"))) return;
     const res = await fetch(`/api/clans/${clanId}/routes/${routeId}/hops/${hop.id}`, { method: "DELETE" });
     if (res.ok) {
-      toast.success("Borrado");
+      toast.success(t("toast.deleted"));
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
-    } else toast.error("Error");
+    } else toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "audit.deleteError"));
   }
 
   function extend(minutes: number) {
@@ -53,8 +56,8 @@ export function HopInlineToolbar({
       <button disabled={busy} onClick={() => extend(60)} className="rounded px-2 py-1 text-xs text-slate-200 hover:bg-slate-800">+1h</button>
       <button disabled={busy} onClick={() => extend(120)} className="rounded px-2 py-1 text-xs text-slate-200 hover:bg-slate-800">+2h</button>
       <button disabled={busy} onClick={() => extend(240)} className="rounded px-2 py-1 text-xs text-slate-200 hover:bg-slate-800">+4h</button>
-      <button disabled={busy} onClick={() => patch({ status: "COLLAPSED" })} className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800">✕ Collapsed</button>
-      <button disabled={busy} onClick={() => patch({ status: "ACTIVE", statusNote: null })} className="rounded px-2 py-1 text-xs text-green-300 hover:bg-slate-800">✓ Active</button>
+      <button disabled={busy} onClick={() => patch({ status: "COLLAPSED" })} className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800">✕ {t("hop.collapsed")}</button>
+      <button disabled={busy} onClick={() => patch({ status: "ACTIVE", statusNote: null })} className="rounded px-2 py-1 text-xs text-green-300 hover:bg-slate-800">✓ {t("hop.active")}</button>
       {canDelete(myRole) && (
         <button disabled={busy} onClick={del} className="rounded px-2 py-1 text-xs text-red-400 hover:bg-slate-800">🗑</button>
       )}

@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import { mutate as globalMutate } from "swr";
 import type { HopView } from "@/hooks/useClanRoutes";
 import { secondsLeft, formatCountdown } from "@/lib/time";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 // Modal para editar a mano el tiempo de un hop. Se abre desde el grafo
 // al clicar el timer del edge: el usuario decide la nueva duración
@@ -21,6 +23,7 @@ export function EditHopTimeModal({
   hop: HopView;
   onClose: () => void;
 }) {
+  const { t, lang } = useLanguage();
   // currentRemainingMin: tiempo restante actual en minutos (usado como
   // valor inicial del input, así el usuario edita desde "lo que queda
   // ahora" como base).
@@ -48,7 +51,7 @@ export function EditHopTimeModal({
 
   async function save() {
     if (hours === 0 && minutes === 0) {
-      toast.error("Pon una duración mayor que 0");
+      toast.error(t("routeForm.needTime"));
       return;
     }
     setSaving(true);
@@ -61,13 +64,13 @@ export function EditHopTimeModal({
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j?.error?.message ?? "Error");
+        throw new Error(apiErrorText(j, t, lang));
       }
-      toast.success("Tiempo actualizado");
+      toast.success(t("editTime.saved"));
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
       onClose();
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     } finally {
       setSaving(false);
     }
@@ -80,7 +83,7 @@ export function EditHopTimeModal({
         className="w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
       >
         <div>
-          <h2 className="text-lg font-bold text-white">Editar tiempo del portal</h2>
+          <h2 className="text-lg font-bold text-white">{t("editTime.title")}</h2>
           <p className="mt-1 text-sm text-slate-400">
             <span className="text-white">{hop.fromZone.name}</span>
             <span className="mx-1 text-slate-500">→</span>
@@ -88,7 +91,7 @@ export function EditHopTimeModal({
             <span className="ml-2 rounded bg-slate-800 px-1 text-[10px]">{hop.portalSize}p</span>
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Restante actual:{" "}
+            {t("editTime.current")}{" "}
             <span className="font-mono text-slate-300">
               {formatCountdown(secondsLeft(hop.expiresAt))}
             </span>
@@ -96,7 +99,7 @@ export function EditHopTimeModal({
         </div>
 
         <div>
-          <span className="text-sm text-slate-300">Nueva duración (desde ahora)</span>
+          <span className="text-sm text-slate-300">{t("editTime.new")}</span>
           <div className="mt-1 flex items-center gap-1">
             <input
               type="text"
@@ -120,7 +123,7 @@ export function EditHopTimeModal({
         </div>
 
         <div>
-          <span className="text-xs text-slate-400">Sumar al valor actual</span>
+          <span className="text-xs text-slate-400">{t("editTime.add")}</span>
           <div className="mt-1 flex flex-wrap gap-1">
             {[15, 30, 45, 60, 120, 240, 480].map((m) => (
               <button
@@ -148,14 +151,14 @@ export function EditHopTimeModal({
             onClick={onClose}
             className="rounded border border-slate-700 px-4 py-2 text-sm text-slate-300"
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button
             type="submit"
             disabled={saving}
             className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            {saving ? "Guardando…" : "Guardar"}
+            {t(saving ? "anchorStatus.saving" : "common.save")}
           </button>
         </div>
       </form>

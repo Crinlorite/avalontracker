@@ -4,11 +4,12 @@ import toast from "react-hot-toast";
 import { showStickyError } from "@/components/account/sticky-error";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { keepMapsWithDiscord } from "@/components/map/guest-actions";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 // Convierte un mapa personal en mapa de clan (mismos requisitos que crear
 // un clan: Vigil Bot en el servidor y ser owner/admin de ese Discord).
 export function ConvertToClan({ clanId, isGuest, onDone }: { clanId: string; isGuest: boolean; onDone: () => void }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [name, setName] = useState("");
   const [guildId, setGuildId] = useState("");
   const [guildName, setGuildName] = useState("");
@@ -36,11 +37,11 @@ export function ConvertToClan({ clanId, isGuest, onDone }: { clanId: string; isG
         body: JSON.stringify({ name, discordGuildId: guildId.trim(), discordGuildName: guildName }),
       });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error?.message ?? t("toast.error"));
+      if (!res.ok) throw new Error(apiErrorText(body, t, lang, "toast.error"));
       toast.success(t("convert.success"));
       onDone();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("toast.error"));
+      toast.error(thrownText(err, t));
     } finally {
       setBusy(false);
     }

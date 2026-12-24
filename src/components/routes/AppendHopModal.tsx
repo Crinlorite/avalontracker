@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import { mutate as globalMutate } from "swr";
 import { ZoneAutocomplete } from "@/components/zones/ZoneAutocomplete";
 import type { RouteView } from "@/hooks/useClanRoutes";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 type PortalSize = 7 | 20;
 
@@ -13,6 +15,7 @@ export function AppendHopModal({
   clanId: string; route: RouteView; onClose: () => void; onAdded: () => void;
   defaultFromZone?: string;
 }) {
+  const { t, lang } = useLanguage();
   const sortedHops = [...route.hops].sort((a, b) => a.order - b.order);
   const lastHop = sortedHops[sortedHops.length - 1];
   // Todos los nodos del grafo de esta ruta (zonas visitadas).
@@ -46,8 +49,8 @@ export function AppendHopModal({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!fromZone.trim() || !toZone.trim()) return toast.error("Zonas obligatorias");
-    if (hours === 0 && minutes === 0) return toast.error("Duración > 0");
+    if (!fromZone.trim() || !toZone.trim()) return toast.error(t("routeForm.needZones"));
+    if (hours === 0 && minutes === 0) return toast.error(t("routeForm.needTime"));
 
     setSubmitting(true);
     const expiresAt = new Date(Date.now() + (hours * 60 + minutes) * 60_000).toISOString();
@@ -57,7 +60,7 @@ export function AppendHopModal({
 
     if (brokenChain && !allowBrokenChain) {
       setSubmitting(false);
-      return toast.error(`"${fromZone.trim()}" no está en el grafo de esta ruta. Marca "Forzar conexión fuera del grafo" para añadir igualmente.`);
+      return toast.error(t("routeForm.outsideError", { zone: fromZone.trim() }));
     }
 
     try {
@@ -74,13 +77,13 @@ export function AppendHopModal({
       });
       if (!res.ok) {
         const j = await res.json().catch(() => null);
-        throw new Error(j?.error?.message ?? "Error al añadir hop");
+        throw new Error(apiErrorText(j, t, lang, "routeForm.hopError"));
       }
-      toast.success("Hop añadido");
+      toast.success(t("routeForm.hopAdded"));
       globalMutate((k) => typeof k === "string" && k.startsWith(`/api/clans/${clanId}/routes`));
       onAdded();
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(thrownText(e, t));
     } finally {
       setSubmitting(false);
     }
@@ -96,9 +99,9 @@ export function AppendHopModal({
         className="w-full max-w-lg my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
       >
         <div>
-          <h2 className="text-xl font-bold text-white">Añadir hop</h2>
+          <h2 className="text-xl font-bold text-white">{t("routeForm.addHop")}</h2>
           <p className="mt-1 text-xs text-slate-400">
-            Ruta actual: {sortedHops.map((h, i) => (
+            {t("routeForm.currentRoute")} {sortedHops.map((h, i) => (
               <span key={h.id}>
                 {i === 0 && h.fromZone.name}
                 <span className="text-slate-500"> → </span>
@@ -108,25 +111,25 @@ export function AppendHopModal({
           </p>
           {lastHop && (
             <p className="mt-1 text-xs text-slate-500">
-              Puedes ramificar desde <strong>cualquier zona del grafo</strong> ({graphNodes.size} nodos). El nuevo hop se añadirá como rama desde la zona que elijas en &quot;Desde&quot;.
+              {t("routeForm.branchHelp", { count: graphNodes.size })}
             </p>
           )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="text-xs text-slate-400">Desde</span>
+            <span className="text-xs text-slate-400">{t("routeForm.from")}</span>
             <ZoneAutocomplete value={fromZone} onChange={setFromZone} />
           </label>
           <label className="block">
-            <span className="text-xs text-slate-400">Hasta</span>
+            <span className="text-xs text-slate-400">{t("routeForm.to")}</span>
             <ZoneAutocomplete value={toZone} onChange={setToZone} />
           </label>
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
           <label className="block">
-            <span className="text-xs text-slate-400">Tamaño portal</span>
+            <span className="text-xs text-slate-400">{t("routeForm.size")}</span>
             <select
               value={portalSize}
               onChange={(e) => setPortalSize(Number(e.target.value) as PortalSize)}
@@ -138,7 +141,7 @@ export function AppendHopModal({
           </label>
 
           <label className="flex-1 min-w-[160px]">
-            <span className="text-xs text-slate-400">Duración</span>
+            <span className="text-xs text-slate-400">{t("routeForm.duration")}</span>
             <div className="mt-1 flex items-center gap-1">
               {/* Inputs sin spinners up/down — input crudo en horas/minutos. */}
               <input
@@ -177,7 +180,7 @@ export function AppendHopModal({
               className="mt-0.5"
             />
             <span>
-              <strong>Fuera del grafo:</strong> <code className="text-yellow-100">{fromZone}</code> no es una zona ya visitada en esta ruta. Marca esta casilla para forzar la conexión (útil si conoces un portal entre dos grafos disconnected).
+              <strong>{t("routeForm.outsideTitle")}</strong> {t("routeForm.outsideBody", { zone: fromZone })}
             </span>
           </label>
         )}
@@ -187,13 +190,13 @@ export function AppendHopModal({
             type="button"
             onClick={onClose}
             className="rounded border border-slate-700 px-4 py-2 text-sm text-slate-300"
-          >Cancelar</button>
+          >{t("common.cancel")}</button>
           <button
             type="submit"
             disabled={submitting}
             className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {submitting ? "Añadiendo…" : "Añadir hop"}
+            {t(submitting ? "routeForm.adding" : "routeForm.addHop")}
           </button>
         </div>
       </form>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 type Share = { id: string; role: "VIEWER" | "EDITOR"; createdAt: string };
 
@@ -19,12 +20,12 @@ export function ShareLinksPanel({ clanId }: { clanId: string }) {
     try {
       const r = await fetch(`/api/v1/maps/${clanId}/shares`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) });
       const body = await r.json().catch(() => null);
-      if (!r.ok) throw new Error(body?.error?.message ?? t("toast.error"));
+      if (!r.ok) throw new Error(apiErrorText(body, t, lang, "toast.error"));
       setFresh({ id: body.id, url: body.url, role: body.role });
       await navigator.clipboard.writeText(body.url).then(() => toast.success(t("shareLinks.copied"))).catch(() => undefined);
       mutate();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("toast.error"));
+      toast.error(thrownText(e, t));
     } finally {
       setBusy(false);
     }

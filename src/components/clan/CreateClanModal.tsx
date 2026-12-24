@@ -2,13 +2,14 @@
 import { useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 export function CreateClanModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState("");
   const [guildId, setGuildId] = useState("");
   const [guildName, setGuildName] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -20,11 +21,11 @@ export function CreateClanModal({ onClose, onCreated }: { onClose: () => void; o
         body: JSON.stringify({ name, discordGuildId: guildId, discordGuildName: guildName }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body?.error?.message ?? t("createClan.errorGeneric"));
+      if (!res.ok) throw new Error(apiErrorText(body, t, lang, "createClan.errorGeneric"));
       toast.success(t("createClan.successToast"));
       onCreated();
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : t("toast.error"));
+      toast.error(thrownText(e, t));
     } finally {
       setSubmitting(false);
     }

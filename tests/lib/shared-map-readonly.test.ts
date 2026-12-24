@@ -46,7 +46,7 @@ it("en solo lectura la etiqueta del temporizador no se ofrece para editar", asyn
     id: "e", source: "A", target: "B", sourceX: 0, sourceY: 0, targetX: 100, targetY: 0,
     data: { hop, routeId: "r1", readOnly },
   } as unknown as EdgeProps));
-  expect(edge(false)).toContain("editar tiempo");
-  expect(edge(true)).not.toContain("editar tiempo");
+  expect(edge(false)).toContain("map.timerHint");
+  expect(edge(true)).not.toContain("map.timerHint");
   expect(edge(true)).not.toContain("cursor-pointer");
 });

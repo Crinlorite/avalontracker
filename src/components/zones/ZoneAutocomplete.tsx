@@ -2,6 +2,7 @@
 import { useRef, useState, useEffect } from "react";
 import { useZoneSearch, type ZoneSuggestion } from "@/hooks/useZoneSearch";
 import { ZoneBadges } from "./ZoneBadges";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function ZoneAutocomplete({
   value, onChange, placeholder, disabled,
@@ -19,6 +20,7 @@ export function ZoneAutocomplete({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  const { t } = useLanguage();
   const { suggestions } = useZoneSearch(input, open && input.length > 0);
 
   function select(s: ZoneSuggestion) {
@@ -32,7 +34,7 @@ export function ZoneAutocomplete({
       <input
         value={input}
         disabled={disabled}
-        placeholder={placeholder ?? "Zona…"}
+        placeholder={placeholder ?? t("routeForm.zonePlaceholder")}
         onChange={(e) => { setInput(e.target.value); setOpen(true); setHi(0); }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {

@@ -5,6 +5,7 @@ import type { RouteView } from "@/hooks/useClanRoutes";
 import { nodeColorForZoneType } from "@/components/graph/graph-colors";
 import { colorForMinutes, minutesLeft } from "@/lib/time";
 import { borderColorForPvp, getZonePvp, proximityHintForZone } from "@/lib/world-meta";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // Tarjeta visual de una ruta para exportar como imagen al compartir en
 // Discord. Diseñada para capturar con html-to-image: ancho fijo, sin
@@ -26,9 +27,6 @@ const WEEKDAY_UTC = new Intl.DateTimeFormat("en-US", {
 const WEEKDAY_LOCAL = new Intl.DateTimeFormat("en-US", { weekday: "short" });
 
 function portalLabel(size: number): string {
-  if (size === 7) return "7p";
-  if (size === 20) return "20p";
-  if (size === 40) return "40p (Tentáculo)";
   return `${size}p`;
 }
 
@@ -102,19 +100,19 @@ function detectDstStatus(): "on" | "off" | "n/a" {
 }
 
 // Etiqueta completa del huso local con DST si aplica:
-//   "CEST · UTC+2 · DST activo"
-//   "CET · UTC+1 · DST inactivo"
+//   "CEST · UTC+2 · DST"
+//   "CET · UTC+1"
 //   "JST · UTC+9"   (sin mención de DST porque Japón no lo usa)
 function formatLocalTzFull(): string {
   const abbr = getLocalTzAbbr();
   const offset = formatUtcOffset();
   const dst = detectDstStatus();
-  if (dst === "n/a") return `${abbr} · ${offset}`;
-  return `${abbr} · ${offset} · DST ${dst === "on" ? "activo" : "inactivo"}`;
+  return dst === "on" ? `${abbr} · ${offset} · DST` : `${abbr} · ${offset}`;
 }
 
 export const RouteShareCard = forwardRef<HTMLDivElement, { route: RouteView }>(
   function RouteShareCard({ route }, ref) {
+    const { t, lang } = useLanguage();
     if (!route.hops.length) return null;
 
     // Construimos la cadena de zonas: la primera fromZone, y luego
@@ -127,7 +125,7 @@ export const RouteShareCard = forwardRef<HTMLDivElement, { route: RouteView }>(
     const isAlbionTime = offsetMin === 0;
     const localTzFull = formatLocalTzFull();
 
-    const now = new Date().toLocaleString("es-ES", {
+    const now = new Date().toLocaleString(lang, {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -246,7 +244,7 @@ export const RouteShareCard = forwardRef<HTMLDivElement, { route: RouteView }>(
           {!isAlbionTime && (
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
               <span>
-                <span style={{ color: "#cbd5e1", fontWeight: 600 }}>Local:</span>{" "}
+                <span style={{ color: "#cbd5e1", fontWeight: 600 }}>{t("shareCard.local")}</span>{" "}
                 <span>{localTzFull}</span>
               </span>
               <span>
@@ -258,12 +256,12 @@ export const RouteShareCard = forwardRef<HTMLDivElement, { route: RouteView }>(
           {isAlbionTime && (
             <div>
               <span style={{ color: "#fbbf24", fontWeight: 700 }}>🕐 Albion Time</span>{" "}
-              <span>· UTC+0 (capturada en este mismo huso)</span>
+              <span>· UTC+0 {t("shareCard.sameZone")}</span>
             </div>
           )}
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
             <span>avalontracker.app</span>
-            <span>capturada {now}</span>
+            <span>{t("shareCard.captured", { date: now })}</span>
           </div>
         </div>
       </div>
@@ -376,6 +374,7 @@ function HopArrow({
   status: string;
   showLocalAndUtc: boolean;
 }) {
+  const { t } = useLanguage();
   const mins = minutesLeft(expiresAt);
   const timerColor =
     status === "EXPIRED" ? "#3b82f6" :
@@ -407,7 +406,7 @@ function HopArrow({
           margin: "1px 0",
         }}
       >
-        <span style={{ color: "#94a3b8", marginRight: 4 }}>cierra</span>
+        <span style={{ color: "#94a3b8", marginRight: 4 }}>{t("shareCard.closes")}</span>
         {showLocalAndUtc ? (
           <>
             <span style={{ fontWeight: 700 }}>{closeLocal}</span>

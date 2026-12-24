@@ -4,8 +4,10 @@ import { nodeBorderColorForZone } from "./graph-colors";
 import { proximityHintsForZone } from "@/lib/world-meta";
 import { SECURITY_LEVEL_META } from "@/lib/security-level";
 import type { LayoutNode } from "./graph-layout";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function ZoneNode({ data, selected }: NodeProps) {
+  const { t } = useLanguage();
   const d = data as unknown as LayoutNode;
   // Color del borde basado en el PvP real de la zona (azul, amarillo,
   // rojo, negro, especial...) extraído del dump del juego. Cae al
@@ -33,7 +35,7 @@ export function ZoneNode({ data, selected }: NodeProps) {
     >
       <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />
       <div className="flex items-center gap-1.5 min-w-0">
-        {d.isAnchor && <span className="text-xs flex-shrink-0" title="Anchor del clan">⚓</span>}
+        {d.isAnchor && <span className="text-xs flex-shrink-0" title={t("map.anchorNode")}>⚓</span>}
         {d.isAnchor && d.anchorSecurityLevel && (
           (() => {
             const sec = SECURITY_LEVEL_META[d.anchorSecurityLevel];
@@ -41,7 +43,7 @@ export function ZoneNode({ data, selected }: NodeProps) {
               <span
                 className="h-3 w-3 flex-shrink-0 rounded-full"
                 style={{ background: sec.color, boxShadow: `0 0 6px ${sec.color}80` }}
-                title={`Seguridad del anchor: ${sec.label}`}
+                title={t("map.anchorSafety", { level: t(sec.labelKey) })}
               />
             );
           })()
@@ -57,7 +59,7 @@ export function ZoneNode({ data, selected }: NodeProps) {
       {proximity && proximity.length > 0 && (
         <div
           className="mt-1 space-y-0.5 text-[10px] font-mono text-slate-400"
-          title={`Portales/ciudades más cercanas — ${proximity.join(" · ")}`}
+          title={t("map.nearest", { list: proximity.join(" · ") })}
         >
           {proximity.map((line, i) => (
             <div key={i} className="truncate">

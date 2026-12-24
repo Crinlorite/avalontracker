@@ -80,8 +80,8 @@ export async function POST(request: Request, { params }: RouteParams) {
     prisma.zone.findUnique({ where: { name: parsed.data.fromZone }, select: { id: true } }),
     prisma.zone.findUnique({ where: { name: parsed.data.toZone }, select: { id: true } }),
   ]);
-  if (!fromZoneRow) return apiError("VALIDATION_ERROR", 400, `Zona desconocida: ${parsed.data.fromZone}`);
-  if (!toZoneRow) return apiError("VALIDATION_ERROR", 400, `Zona desconocida: ${parsed.data.toZone}`);
+  if (!fromZoneRow) return apiError("VALIDATION_ERROR", 400, `Zona desconocida: ${parsed.data.fromZone}`, { zone: parsed.data.fromZone });
+  if (!toZoneRow) return apiError("VALIDATION_ERROR", 400, `Zona desconocida: ${parsed.data.toZone}`, { zone: parsed.data.toZone });
 
   const nextOrder = lastHop ? lastHop.order + 1 : 0;
 

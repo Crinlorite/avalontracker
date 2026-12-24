@@ -10,6 +10,7 @@ import { roleLabel, roleBadgeColor, canAdmin } from "@/lib/role-ui";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { AppRole } from "@/generated/prisma/client";
+import { apiErrorText } from "@/lib/api-error-text";
 
 type MemberRow = {
   id: number; userId: string; appRole: AppRole | null; roleSource: string | null; lastSyncAt: string | null; joinedAt: string;
@@ -20,7 +21,7 @@ export default function MembersPage() {
   const { clanId } = useParams() as { clanId: string };
   const { data: members = [], mutate } = useSWR<MemberRow[]>(`/api/clans/${clanId}/members`);
   const { me } = useMe();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const myMember = members.find((m) => m.userId === me?.id);
   const amAdmin = canAdmin(myMember?.appRole ?? null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -33,24 +34,24 @@ export default function MembersPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ displayName: val }),
     });
-    if (res.ok) { toast.success("Guardado"); setEditing(null); mutate(); }
-    else toast.error("Error");
+    if (res.ok) { toast.success(t("toast.saved")); setEditing(null); mutate(); }
+    else toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "settings.saveError"));
   }
 
   return (
     <div className="space-y-6">
       <PageHeader>
-        <h1 className="text-2xl font-bold text-white">Miembros ({members.length})</h1>
+        <h1 className="text-2xl font-bold text-white">{t("members.title", { count: members.length })}</h1>
       </PageHeader>
 
       <div className="overflow-x-auto rounded-lg border border-slate-800">
         <table className="w-full text-sm">
           <thead className="bg-slate-900">
             <tr>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">Usuario</th>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">Rol</th>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">Entró</th>
-              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">Último sync</th>
+              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.user")}</th>
+              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.role")}</th>
+              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.joined")}</th>
+              <th className="px-3 py-2 text-left text-xs uppercase text-slate-400">{t("members.lastSync")}</th>
               {amAdmin && <th />}
             </tr>
           </thead>
@@ -70,8 +71,8 @@ export default function MembersPage() {
                 <td className="px-3 py-2">
                   <span className={`rounded px-2 py-0.5 text-xs ${roleBadgeColor(m.appRole)}`}>{roleLabel(m.appRole, t)}</span>
                 </td>
-                <td className="px-3 py-2 text-slate-400">{new Date(m.joinedAt).toLocaleDateString("es-ES")}</td>
-                <td className="px-3 py-2 text-slate-500">{m.lastSyncAt ? new Date(m.lastSyncAt).toLocaleString("es-ES") : "—"}</td>
+                <td className="px-3 py-2 text-slate-400">{new Date(m.joinedAt).toLocaleDateString(lang)}</td>
+                <td className="px-3 py-2 text-slate-500">{m.lastSyncAt ? new Date(m.lastSyncAt).toLocaleString(lang) : "—"}</td>
                 {amAdmin && (
                   <td className="px-3 py-2 text-right">
                     {/* displayName es campo global del User — por privacy fix
@@ -80,13 +81,13 @@ export default function MembersPage() {
                     {m.userId === me?.id ? (
                       editing === m.id ? (
                         <span className="flex gap-1">
-                          <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nombre" maxLength={40} className="w-40 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white" />
+                          <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t("members.name")} maxLength={40} className="w-40 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white" />
                           <button onClick={() => saveOverride(m.id)} className="rounded bg-green-600 px-2 py-1 text-xs text-white">OK</button>
                           <button onClick={() => setEditing(null)} className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300">X</button>
                         </span>
                       ) : (
                         <button onClick={() => { setEditing(m.id); setNewName(m.user.displayName ?? ""); }} className="text-xs text-indigo-400 hover:text-indigo-300">
-                          Renombrar
+                          {t("members.rename")}
                         </button>
                       )
                     ) : null}

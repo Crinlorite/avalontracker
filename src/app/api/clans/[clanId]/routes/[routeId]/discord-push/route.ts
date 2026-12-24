@@ -97,7 +97,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     select: { discordWebhookUrl: true },
   });
   if (!clan?.discordWebhookUrl) {
-    return apiError("VALIDATION_ERROR", 400, "Este clan no tiene webhook Discord configurado");
+    return apiError("VALIDATION_ERROR", 400, "Este clan no tiene webhook Discord configurado", { reason: "NO_WEBHOOK" });
   }
 
   const route = await prisma.route.findFirst({

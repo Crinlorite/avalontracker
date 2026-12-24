@@ -146,13 +146,13 @@ export default async function RootLayout({
         className={`${inter.className} bg-gray-950 text-white antialiased min-h-screen`}
       >
         <SessionProvider>
-          <SWRProvider>
-            <LanguageProvider pageLang={pageLang}>
+          <LanguageProvider pageLang={pageLang}>
+            <SWRProvider>
               <TermsNotice />
               {children}
               <ToastProvider />
-            </LanguageProvider>
-          </SWRProvider>
+            </SWRProvider>
+          </LanguageProvider>
         </SessionProvider>
       </body>
     </html>

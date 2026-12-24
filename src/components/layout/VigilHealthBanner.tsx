@@ -1,5 +1,6 @@
 "use client";
 import useSWR from "swr";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type Health = { db: boolean; vigilBot: boolean };
 
@@ -34,6 +35,7 @@ async function healthFetcher(url: string): Promise<Health | null> {
 // rate-limit 60/min per IP, varios usuarios desde misma IP NAT no
 // chocarían.
 export function VigilHealthBanner() {
+  const { t } = useLanguage();
   const { data } = useSWR<Health | null>("/api/health", healthFetcher, {
     refreshInterval: 30_000,
     revalidateOnFocus: true,
@@ -49,8 +51,8 @@ export function VigilHealthBanner() {
 
   const dbDown = !data.db;
   const message = dbDown
-    ? "Base de datos no disponible — la app no puede leer ni escribir. Reintenta en unos minutos."
-    : "Vigil Bot offline — los cambios de roles de Discord no se sincronizan, push a Discord deshabilitado. La app sigue funcional con roles cacheados.";
+    ? t("status.dbDown")
+    : t("status.botDown");
   const tone = dbDown
     ? "border-red-700 bg-red-950/95 text-red-100"
     : "border-amber-700 bg-amber-950/95 text-amber-100";

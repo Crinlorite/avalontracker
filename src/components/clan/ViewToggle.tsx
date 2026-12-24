@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function ViewToggle({ clanId }: { clanId: string }) {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const basePath = `/clan/${clanId}`;
   const isList = pathname.endsWith("/list");
@@ -12,7 +14,7 @@ export function ViewToggle({ clanId }: { clanId: string }) {
       {/* Compacto en mobile: solo emoji. En desktop emoji + texto. */}
       <Link
         href={basePath}
-        title="Grafo"
+        title={t("nav.graph")}
         className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
           !isList
             ? "bg-indigo-600 text-white"
@@ -20,11 +22,11 @@ export function ViewToggle({ clanId }: { clanId: string }) {
         }`}
       >
         <span aria-hidden>🕸</span>
-        <span className="ml-1.5 hidden md:inline">Grafo</span>
+        <span className="ml-1.5 hidden md:inline">{t("nav.graph")}</span>
       </Link>
       <Link
         href={`${basePath}/list`}
-        title="Lista"
+        title={t("nav.list")}
         className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
           isList
             ? "bg-indigo-600 text-white"
@@ -32,7 +34,7 @@ export function ViewToggle({ clanId }: { clanId: string }) {
         }`}
       >
         <span aria-hidden>📋</span>
-        <span className="ml-1.5 hidden md:inline">Lista</span>
+        <span className="ml-1.5 hidden md:inline">{t("nav.list")}</span>
       </Link>
     </div>
   );

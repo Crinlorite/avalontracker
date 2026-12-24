@@ -9,7 +9,7 @@ const STORAGE_KEY = "avalon-lang";
 
 type Ctx = {
   lang: Lang;
-  t: (key: string, vars?: Record<string, string>) => string;
+  t: (key: string, vars?: Record<string, string | number>) => string;
   setLanguage: (l: Lang) => void;
 };
 
@@ -52,7 +52,7 @@ export function LanguageProvider({ children, pageLang }: { children: ReactNode; 
   }, [lang]);
 
   const t = useCallback(
-    (key: string, vars?: Record<string, string>) => translate(lang, key, vars),
+    (key: string, vars?: Record<string, string | number>) => translate(lang, key, vars),
     [lang],
   );
 
