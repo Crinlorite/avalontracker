@@ -60,7 +60,7 @@ export default function MembersPage() {
               <tr key={m.id}>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-3 whitespace-nowrap">
-                    <Image src={m.user.avatarUrl} alt="" width={32} height={32} className="rounded-full" />
+                    <Image src={m.user.avatarUrl} alt="" width={32} height={32} className="max-w-none shrink-0 rounded-full" />
                     <div>
                       <div className="font-medium text-white">
                         {m.user.displayName ?? m.user.globalNickname ?? m.user.discordUsername}
