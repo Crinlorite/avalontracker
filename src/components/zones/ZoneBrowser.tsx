@@ -60,7 +60,7 @@ export function ZoneBrowser({ zones, lang }: { zones: ZoneSummary[]; lang: Publi
   }, [zones, f]);
 
   const set = (patch: Partial<Filters>) => setF((cur) => ({ ...cur, ...patch }));
-  const select = "rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200";
+  const select = "min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200";
 
   return (
     <div>
@@ -74,31 +74,31 @@ export function ZoneBrowser({ zones, lang }: { zones: ZoneSummary[]; lang: Publi
           autoFocus
         />
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.tier")}
+          <label className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.tier")}
             <select className={select} value={f.tier} onChange={(e) => set({ tier: e.target.value })}>
               <option value="">{t("zones.filter.any")}</option>
               {TIERS.map((x) => <option key={x} value={x}>T{x}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.resource")}
+          <label className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.resource")}
             <select className={select} value={f.res} onChange={(e) => set({ res: e.target.value })}>
               <option value="">{t("zones.filter.any")}</option>
               {RESOURCES.map((x) => <option key={x} value={x}>{t(`res.${x}` as PublicKey)}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.chest")}
+          <label className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.chest")}
             <select className={select} value={f.chest} onChange={(e) => set({ chest: e.target.value })}>
               <option value="">{t("zones.filter.any")}</option>
               {CHESTS.map((x) => <option key={x} value={x}>{t(`chest.${x}` as PublicKey)}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.dungeon")}
+          <label className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.dungeon")}
             <select className={select} value={f.dng} onChange={(e) => set({ dng: e.target.value })}>
               <option value="">{t("zones.filter.any")}</option>
               {DUNGEONS.map((x) => <option key={x} value={x}>{t(`dng.${x}` as PublicKey)}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.class")}
+          <label className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-slate-400">{t("zones.filter.class")}
             <select className={select} value={f.fam} onChange={(e) => set({ fam: e.target.value })}>
               <option value="">{t("zones.filter.any")}</option>
               {FAMILIES.map((x) => <option key={x} value={x}>{t(`family.${x}` as PublicKey)}</option>)}

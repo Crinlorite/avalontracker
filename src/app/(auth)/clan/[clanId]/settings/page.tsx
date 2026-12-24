@@ -105,7 +105,7 @@ export default function SettingsPage() {
           <label className="block">
             <span className="text-sm text-slate-300">Nombre</span>
             <div className="mt-1 flex gap-2">
-              <input defaultValue={clan.name} onChange={(e) => setName(e.target.value)} className="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+              <input defaultValue={clan.name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
               <button disabled={!name || saving} onClick={() => save({ name })} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">Guardar</button>
             </div>
           </label>

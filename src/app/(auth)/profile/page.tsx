@@ -70,7 +70,7 @@ export default function ProfilePage() {
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder={me.displayName ?? t("profile.displayNamePlaceholderEmpty")}
             maxLength={40}
-            className="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white"
           />
           <button
             onClick={save}
