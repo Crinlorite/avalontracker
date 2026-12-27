@@ -5,13 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
+import { clientId } from "@/lib/sync";
 import { movedHopDeletedAt } from "@/lib/trash";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 
 const mergeLimiter = createLimiter({ windowMs: 60_000, max: 10 });
 
 const mergeSchema = z.object({
-  sourceRouteId: z.string().regex(/^c[a-z0-9]{20,30}$/, "ID de ruta inválido"),
+  sourceRouteId: clientId,
   position: z.enum(["append", "prepend"]).optional().default("append"),
   allowBrokenChain: z.boolean().optional().default(false),
 });

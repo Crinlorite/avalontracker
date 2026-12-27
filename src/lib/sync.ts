@@ -13,7 +13,7 @@ export const PULL_LIMIT = 500;
 export const PUSH_LIMIT = 200;
 
 const isoDate = z.string().datetime({ offset: true });
-const clientId = z.string().regex(/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|c[a-z0-9]{20,30})$/);
+export const clientId = z.string().regex(/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|c[a-z0-9]{20,30})$/);
 
 export const routeChangeSchema = z.object({
   id: clientId,
@@ -179,8 +179,9 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       continue;
     }
     const nextDeleted = r.deletedAt === undefined || !canDelete ? undefined : r.deletedAt ? new Date(r.deletedAt) : null;
-    const updated = await prisma.route.update({
-      where: { id: r.id },
+    // La versión va en la propia escritura: de dos subidas a la vez sobre la misma, solo entra una.
+    const [updated] = await prisma.route.updateManyAndReturn({
+      where: { id: r.id, updatedAt: existing.updatedAt },
       data: {
         notes: r.notes === undefined ? undefined : r.notes,
         status: r.status,
@@ -189,6 +190,11 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
         version: { increment: 1 },
       },
     });
+    if (!updated) {
+      const winner = await prisma.route.findUnique({ where: { id: r.id } });
+      rejected.push(winner ? { key, reason: "stale", server: routeRow(winner) } : { key, reason: "not_in_map" });
+      continue;
+    }
     // Borrar/restaurar la ruta entera es un hecho de ruta: se propaga a los
     // saltos como hace la web (papelera por hop). Restaurar devuelve los
     // saltos que cayeron con la ruta (mismo instante), no los borrados aparte.
@@ -238,13 +244,17 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       continue;
     }
     const statusChanged = h.status !== undefined && h.status !== existing.status;
-    const updatedHop = await prisma.routeHop.update({
-      where: { id: existing.id },
+    const [updatedHop] = await prisma.routeHop.updateManyAndReturn({
+      where: { id: existing.id, updatedAt: existing.updatedAt },
       data: { ...data, ...(canDelete ? {} : { deletedAt: existing.deletedAt }), statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },
-      include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } },
     });
+    if (!updatedHop) {
+      const winner = await prisma.routeHop.findUnique({ where: { routeId_fromZoneId_toZoneId: natural }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
+      rejected.push({ key, reason: "stale", server: winner ? hopRow(winner) : missingHop(h) });
+      continue;
+    }
     touchedRoutes.add(h.routeId);
-    applied.push({ key, server: hopRow(updatedHop) });
+    applied.push({ key, server: hopRow({ ...updatedHop, fromZone: existing.fromZone, toZone: existing.toZone }) });
   }
 
   for (const routeId of touchedRoutes) await logAudit(clanId, userId, "ROUTE_UPDATE", routeId, { via: "sync" });

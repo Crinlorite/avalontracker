@@ -115,6 +115,20 @@ describe("fusionar rutas", () => {
   });
 });
 
+describe("fusionar rutas creadas en la app", () => {
+  it("se fusionan igual que las creadas en la web, aunque su id lo ponga el móvil", async () => {
+    const { map, phone } = await setup();
+    const target = crypto.randomUUID(), source = crypto.randomUUID();
+    const hop = (routeId: string, fromZone: string, toZone: string) => ({ routeId, fromZone, toZone, order: 0, portalSize: 7, expiresAt: inH(3) });
+    await phone.push({ routes: [{ id: target }, { id: source }], hops: [hop(target, A, B), hop(source, B, C)] });
+    const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/merge/route");
+    const merge = (sourceRouteId: string) => POST(web("POST", { sourceRouteId }), ctx({ clanId: map.id, routeId: target }));
+    expect((await merge("no-es-un-id")).status).toBe(400);
+    expect((await merge(source)).status).toBe(200);
+    expect(await liveEdges(map.id)).toEqual([`${A}>${B}`, `${B}>${C}`]);
+  });
+});
+
 describe("después de fusionar", () => {
   async function merged() {
     const { ana, map, phone } = await setup(); const [a, b, c] = await zones(prisma);

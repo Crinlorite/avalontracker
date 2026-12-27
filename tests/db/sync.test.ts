@@ -76,6 +76,26 @@ describe("sincronización", () => {
     expect((await prisma.route.findUniqueOrThrow({ where: { id } })).notes).toBe("móvil");
   });
 
+  it("dos móviles suben a la vez sobre la misma versión: gana uno y el otro recibe stale con lo que quedó", async () => {
+    const { GET, POST } = await import("@/app/api/v1/maps/[id]/changes/route");
+    const { clan, token } = await ownerToken();
+    const id = uuid(); const edge = { routeId: id, fromZone: "Casitos-Atinaum", toZone: "Hiles-Izizaum", order: 0, portalSize: 7, expiresAt: inH(2) };
+    await POST(req("http://t/x", token, { routes: [{ id, notes: "v1" }], hops: [edge] }), ctx(clan.id));
+    const first = await (await GET(req("http://t/x", token), ctx(clan.id))).json();
+    const push = async (who: string) => (await POST(req("http://t/x", token, {
+      routes: [{ id, notes: who, baseUpdatedAt: first.routes[0].updatedAt }],
+      hops: [{ ...edge, statusNote: who, baseUpdatedAt: first.hops[0].updatedAt }],
+    }), ctx(clan.id))).json();
+    const results = await Promise.all(["uno", "dos"].map(push));
+    for (const kind of ["route", "hop"]) {
+      const applied = results.flatMap((r) => r.applied).filter((a) => a.key.kind === kind);
+      const rejected = results.flatMap((r) => r.rejected).filter((a) => a.key.kind === kind);
+      expect([applied.length, rejected.length], kind).toEqual([1, 1]);
+      expect(rejected[0].reason).toBe("stale");
+      expect(rejected[0].server).toEqual(applied[0].server);
+    }
+  });
+
   it("un salto no se cuela en la ruta de otro mapa", async () => {
     const { POST } = await import("@/app/api/v1/maps/[id]/changes/route");
     const a = await ownerToken(); const b = await ownerToken();
