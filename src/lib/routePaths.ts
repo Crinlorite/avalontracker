@@ -17,8 +17,9 @@ import type { RouteView, HopView } from "@/hooks/useClanRoutes";
 //   - Route lineal (sin bifurcaciones) → se devuelve tal cual.
 //   - Route con bifurcaciones → N path-routes (uno por hoja accesible
 //     desde una root del árbol).
-//   - Caso degenerado (ciclo, sin root claro) → se devuelve la Route
-//     original como fallback para no perder visibilidad.
+//   - Route que vuelve a una zona por la que ya pasó (A→B→C→B), tenga o
+//     no root → se devuelve la Route original en una sola fila: así se
+//     ve el recorrido completo y en su orden.
 export function splitRouteIntoPaths(route: RouteView): RouteView[] {
   if (route.hops.length <= 1) return [route];
 
@@ -44,17 +45,28 @@ export function splitRouteIntoPaths(route: RouteView): RouteView[] {
   if (rootZoneIds.length === 0) return [route];
 
   const paths: HopView[][] = [];
+  // Zonas del camino en curso (no de toda la route): dos ramas que
+  // llegan a la misma zona no son un regreso.
+  const onPath = new Set<number>();
+  let returns = false;
   function dfs(zoneId: number, current: HopView[]) {
+    if (returns) return;
+    if (onPath.has(zoneId)) {
+      returns = true;
+      return;
+    }
     const kids = childrenByZone.get(zoneId);
     if (!kids || kids.length === 0) {
       if (current.length > 0) paths.push([...current]);
       return;
     }
+    onPath.add(zoneId);
     for (const h of kids) dfs(h.toZone.id, [...current, h]);
+    onPath.delete(zoneId);
   }
   for (const root of rootZoneIds) dfs(root, []);
 
-  if (paths.length <= 1) return [route];
+  if (returns || paths.length <= 1) return [route];
 
   // Cada path es un "path-route": misma metadata, hops filtrados. El
   // route.id se mantiene (compartido entre paths) — para keys de React
