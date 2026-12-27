@@ -122,7 +122,7 @@ export const it: Record<PublicKey, string> = {
   "zone.loot": "Cosa può uscire dai forzieri",
   "zone.loot.note": "Categorie nell'ordine in cui i file di gioco le pesano, dalla più probabile, unendo le varianti base, campione e boss del forziere. Niente percentuali: il gioco non le documenta.",
   "loot.gear": "Equipaggiamento",
-  "loot.artefacts": "Artefatti avaloniani",
+  "loot.artefacts": "Manufatti avaloniani",
   "loot.shards": "Schegge avaloniane",
   "loot.materials": "Rune, anime e reliquie",
   "loot.fame_books": "Tomi della conoscenza (fama)",

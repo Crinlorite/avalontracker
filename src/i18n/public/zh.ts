@@ -139,7 +139,7 @@ export const zh: Record<PublicKey, string> = {
   "prices.item": "资源",
   "prices.nearest": "最近：{city}",
   "prices.sell": "出售订单（最低）",
-  "prices.buy": "收购订单（最高）",
+  "prices.buy": "购入订单（最高）",
   "prices.all": "所有城市",
   "prices.nodata": "无数据",
   "prices.updated": "价格来自 Albion Online Data Project，最近下载于 {when}。",
