@@ -7,6 +7,7 @@ import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
 import { clientId } from "@/lib/sync";
 import { movedHopDeletedAt } from "@/lib/trash";
+import { withMapLock, type Tx } from "@/lib/map-lock";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 
 const mergeLimiter = createLimiter({ windowMs: 60_000, max: 10 });
@@ -48,16 +49,34 @@ export async function POST(request: Request, { params }: RouteParams) {
     return apiError("VALIDATION_ERROR", 400, "No puedes fusionar una ruta consigo misma");
   }
 
-  const [target, source] = await Promise.all([
-    prisma.route.findFirst({
-      where: { id: routeId, clanId, deletedAt: null },
-      include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
-    }),
-    prisma.route.findFirst({
-      where: { id: parsed.data.sourceRouteId, clanId, deletedAt: null },
-      include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
-    }),
-  ]);
+  const userId = session.user.id;
+  let rejected: Response | null;
+  try {
+    rejected = await withMapLock(clanId, (tx) => mergeRoutes(tx, clanId, userId, routeId, parsed.data));
+  } catch (err) {
+    return internalError(err);
+  }
+  if (rejected) return rejected;
+
+  const merged = await prisma.route.findUnique({
+    where: { id: routeId },
+    include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
+  });
+  return NextResponse.json(merged);
+}
+
+// Lee las dos rutas, comprueba y fusiona con el mapa cerrado: si otra fusión acaba de
+// llevarse una de las dos, aquí ya no aparece. Devuelve el rechazo, o null si ha ido bien.
+async function mergeRoutes(tx: Tx, clanId: string, userId: string, routeId: string, input: z.infer<typeof mergeSchema>): Promise<Response | null> {
+  const { sourceRouteId, position, allowBrokenChain } = input;
+  const target = await tx.route.findFirst({
+    where: { id: routeId, clanId, deletedAt: null },
+    include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
+  });
+  const source = await tx.route.findFirst({
+    where: { id: sourceRouteId, clanId, deletedAt: null },
+    include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
+  });
   if (!target) return apiError("NOT_FOUND", 404, "Ruta destino no encontrada");
   if (!source) return apiError("NOT_FOUND", 404, "Ruta origen no encontrada");
 
@@ -67,10 +86,10 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   // Check de continuidad según position.
-  if (parsed.data.position === "append") {
+  if (position === "append") {
     const lastTarget = target.hops[target.hops.length - 1];
     const firstSource = source.hops[0];
-    if (lastTarget && firstSource && lastTarget.toZone.name !== firstSource.fromZone.name && !parsed.data.allowBrokenChain) {
+    if (lastTarget && firstSource && lastTarget.toZone.name !== firstSource.fromZone.name && !allowBrokenChain) {
       return apiError(
         "VALIDATION_ERROR",
         400,
@@ -81,7 +100,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     // prepend: source va delante. Último hop de source debe conectar con primero de target.
     const lastSource = source.hops[source.hops.length - 1];
     const firstTarget = target.hops[0];
-    if (lastSource && firstTarget && lastSource.toZone.name !== firstTarget.fromZone.name && !parsed.data.allowBrokenChain) {
+    if (lastSource && firstTarget && lastSource.toZone.name !== firstTarget.fromZone.name && !allowBrokenChain) {
       return apiError(
         "VALIDATION_ERROR",
         400,
@@ -107,73 +126,62 @@ export async function POST(request: Request, { params }: RouteParams) {
     );
   }
 
-  try {
-    await prisma.$transaction(async (tx) => {
-      // Lápidas del destino con un tramo que llega de la origen: dejan sitio.
-      await tx.routeHop.deleteMany({
-        where: { routeId: target.id, deletedAt: { not: null }, OR: source.hops.map((h) => ({ fromZoneId: h.fromZoneId, toZoneId: h.toZoneId })) },
+  // Lápidas del destino con un tramo que llega de la origen: dejan sitio.
+  await tx.routeHop.deleteMany({
+    where: { routeId: target.id, deletedAt: { not: null }, OR: source.hops.map((h) => ({ fromZoneId: h.fromZoneId, toZoneId: h.toZoneId })) },
+  });
+  if (position === "append") {
+    const baseOrder = target.hops.length;
+    for (let idx = 0; idx < source.hops.length; idx++) {
+      const h = source.hops[idx];
+      await tx.routeHop.update({
+        where: { id: h.id },
+        data: { routeId: target.id, order: baseOrder + idx },
       });
-      if (parsed.data.position === "append") {
-        const baseOrder = target.hops.length;
-        for (let idx = 0; idx < source.hops.length; idx++) {
-          const h = source.hops[idx];
-          await tx.routeHop.update({
-            where: { id: h.id },
-            data: { routeId: target.id, order: baseOrder + idx },
-          });
-        }
-      } else {
-        // prepend: primero desplazamos target.hops hacia abajo por sourceCount,
-        // luego insertamos source delante.
-        const sourceCount = source.hops.length;
-        for (const h of target.hops) {
-          await tx.routeHop.update({
-            where: { id: h.id },
-            data: { order: h.order + sourceCount },
-          });
-        }
-        for (let idx = 0; idx < source.hops.length; idx++) {
-          const h = source.hops[idx];
-          await tx.routeHop.update({
-            where: { id: h.id },
-            data: { routeId: target.id, order: idx },
-          });
-        }
-      }
-
-      // Los saltos se han movido con su id (la auditoría apunta a él); en la
-      // origen queda su lápida, sin notas.
-      const now = new Date();
-      await tx.routeHop.createMany({
-        data: source.hops.map((h) => ({
-          routeId: source.id, fromZoneId: h.fromZoneId, toZoneId: h.toZoneId, order: h.order,
-          portalSize: h.portalSize, expiresAt: h.expiresAt, deletedAt: movedHopDeletedAt(now),
-        })),
+    }
+  } else {
+    // prepend: primero desplazamos target.hops hacia abajo por sourceCount,
+    // luego insertamos source delante.
+    const sourceCount = source.hops.length;
+    for (const h of target.hops) {
+      await tx.routeHop.update({
+        where: { id: h.id },
+        data: { order: h.order + sourceCount },
       });
-      await tx.route.update({ where: { id: source.id }, data: { deletedAt: now, version: { increment: 1 } } });
-      await tx.route.update({
-        where: { id: target.id },
-        data: {
-          version: { increment: 1 },
-          status: target.status === "EXPIRED" || source.status === "EXPIRED" ? target.status : "ACTIVE",
-        },
+    }
+    for (let idx = 0; idx < source.hops.length; idx++) {
+      const h = source.hops[idx];
+      await tx.routeHop.update({
+        where: { id: h.id },
+        data: { routeId: target.id, order: idx },
       });
-      await logAudit(clanId, session.user.id, "ROUTE_UPDATE", target.id, {
-        merged: {
-          sourceRouteId: source.id,
-          sourceHopIds,
-          position: parsed.data.position,
-          resultingHops: totalHops,
-        },
-      }, tx);
-    });
-  } catch (err) {
-    return internalError(err);
+    }
   }
 
-  const merged = await prisma.route.findUnique({
-    where: { id: target.id },
-    include: { hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } } },
+  // Los saltos se han movido con su id (la auditoría apunta a él); en la
+  // origen queda su lápida, sin notas.
+  const now = new Date();
+  await tx.routeHop.createMany({
+    data: source.hops.map((h) => ({
+      routeId: source.id, fromZoneId: h.fromZoneId, toZoneId: h.toZoneId, order: h.order,
+      portalSize: h.portalSize, expiresAt: h.expiresAt, deletedAt: movedHopDeletedAt(now),
+    })),
   });
-  return NextResponse.json(merged);
+  await tx.route.update({ where: { id: source.id }, data: { deletedAt: now, version: { increment: 1 } } });
+  await tx.route.update({
+    where: { id: target.id },
+    data: {
+      version: { increment: 1 },
+      status: target.status === "EXPIRED" || source.status === "EXPIRED" ? target.status : "ACTIVE",
+    },
+  });
+  await logAudit(clanId, userId, "ROUTE_UPDATE", target.id, {
+    merged: {
+      sourceRouteId: source.id,
+      sourceHopIds,
+      position,
+      resultingHops: totalHops,
+    },
+  }, tx);
+  return null;
 }

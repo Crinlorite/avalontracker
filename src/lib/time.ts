@@ -1,3 +1,8 @@
+// Tope de lo que se puede sumar de una vez a un portal, el mismo que el de la ventana de tiempo.
+export const MAX_ADD_MINUTES = 48 * 60;
+// Botones rápidos para dar más tiempo a un portal (mapa y papelera).
+export const QUICK_TIME_MINUTES = [30, 60, 120, 240] as const;
+
 export function minutesLeft(expiresAt: Date | string): number {
   const target = typeof expiresAt === "string" ? new Date(expiresAt) : expiresAt;
   return (target.getTime() - Date.now()) / 60_000;

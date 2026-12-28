@@ -7,6 +7,7 @@ import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/perm
 import { apiError, internalError } from "@/lib/api-error";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
+import { withMapLock } from "@/lib/map-lock";
 
 const createLim = createLimiter({ windowMs: 60_000, max: 20 });
 
@@ -58,29 +59,24 @@ export async function GET(request: Request, { params }: RouteParams) {
   //    barrido. Si dentro de los 2 días el usuario añade un hop a una
   //    Route EXPIRED, resurrecciona a ACTIVE con el hop nuevo (los
   //    soft-deleted antiguos no estorban — quedan filtrados).
-  const expiringRoutes = await prisma.route.findMany({
+  const expiring = {
     where: {
       clanId,
-      status: "ACTIVE",
+      status: "ACTIVE" as const,
       hops: {
         none: { deletedAt: null, expiresAt: { gt: now } },
         some: { deletedAt: null },
       },
     },
     select: { id: true },
-  });
-  if (expiringRoutes.length > 0) {
-    const expiringIds = expiringRoutes.map((r) => r.id);
-    await prisma.$transaction([
-      prisma.route.updateMany({
-        where: { id: { in: expiringIds } },
-        data: { status: "EXPIRED", deletedAt: now },
-      }),
-      prisma.routeHop.updateMany({
-        where: { routeId: { in: expiringIds }, deletedAt: null },
-        data: { deletedAt: now },
-      }),
-    ]);
+  };
+  if ((await prisma.route.findMany(expiring)).length > 0) {
+    // Se vuelven a mirar con el mapa cerrado: alguien puede haber ampliado un portal.
+    await withMapLock(clanId, async (tx) => {
+      const ids = (await tx.route.findMany(expiring)).map((r) => r.id);
+      await tx.route.updateMany({ where: { id: { in: ids } }, data: { status: "EXPIRED", deletedAt: now } });
+      await tx.routeHop.updateMany({ where: { routeId: { in: ids }, deletedAt: null }, data: { deletedAt: now } });
+    });
   }
 
   // Las rutas en papelera (Route.deletedAt, p. ej. borradas desde la app) no se listan.
@@ -149,10 +145,11 @@ export async function POST(request: Request, { params }: RouteParams) {
 
   let route;
   try {
-    route = await prisma.route.create({
+    const createdById = session.user.id;
+    route = await withMapLock(clanId, (tx) => tx.route.create({
       data: {
         clanId,
-        createdById: session.user.id,
+        createdById,
         notes: parsed.data.notes ?? null,
         hops: {
           create: parsed.data.hops.map((h, i) => ({
@@ -165,7 +162,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         },
       },
       include: { hops: { orderBy: { order: "asc" } } },
-    });
+    }));
   } catch (err: unknown) {
     // Caso muy raro post-pre-check: algún hop colisiona con un
     // tombstone soft-deleted en _otra_ ruta (no es posible — el

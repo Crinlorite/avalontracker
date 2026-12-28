@@ -8,6 +8,7 @@ import { Prisma, type AppRole } from "@/generated/prisma/client";
 import { isErasedRoute } from "@/lib/account-deletion/ghost";
 import { hasMinRole } from "@/lib/permissions";
 import { isMovedHop, movedHopDeletedAt } from "@/lib/trash";
+import { settledCursor, withMapLock, type Tx } from "@/lib/map-lock";
 
 export const PULL_LIMIT = 500;
 export const PUSH_LIMIT = 200;
@@ -54,8 +55,6 @@ export class UnknownZoneError extends Error {
 }
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
-// Otra subida en vuelo (p. ej. un reintento de la app) creó la fila entre la
-// lectura y el insert: no es un error, manda la fila del servidor (stale).
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 // Compara instantes, no cadenas: el cliente puede reserializar (sin ms, con offset).
 const sameInstant = (a: Date, b: string) => a.getTime() === new Date(b).getTime();
@@ -68,7 +67,7 @@ const hopRow = (h: { id: number; routeId: string; order: number; portalSize: num
 // `limit`, se recorta a las filas anteriores al último instante y `next`
 // apunta ahí (el cliente repite con since=next).
 export async function pullChanges(clanId: string, since: Date | null, limit = PULL_LIMIT): Promise<PullResult> {
-  const serverTime = new Date();
+  const serverTime = await settledCursor(clanId);
   const changed = since ? { updatedAt: { gt: since } } : {};
   const [routes, hops] = await Promise.all([
     prisma.route.findMany({ where: { clanId, ...changed }, orderBy: { updatedAt: "asc" }, take: limit + 1 }),
@@ -144,117 +143,109 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
   const hopsByKey = new Map(batch.hops.map((h) => [`${h.routeId}|${h.fromZone}|${h.toZone}`, h]));
   const touchedRoutes = new Set<string>();
 
+  // Fila a fila, cada una en su transacción y con el mapa cerrado: lo que se compara con
+  // `baseUpdatedAt` es lo mismo que se escribe, y la ruta va siempre con sus saltos.
+  type Outcome = { applied: PushResult["applied"][number] } | { rejected: PushResult["rejected"][number] };
+  const settle = (o: Outcome) => { if ("applied" in o) applied.push(o.applied); else rejected.push(o.rejected); };
+
   for (const r of routesById.values()) {
     const key: ChangeKey = { kind: "route", id: r.id };
-    const existing = await prisma.route.findUnique({ where: { id: r.id }, include: { createdBy: { select: { discordId: true } } } });
-    // Una ruta borrada con su cuenta (papelera + fantasma) no vuelve: como si no fuera de este mapa.
-    if (existing && (existing.clanId !== clanId || isErasedRoute(existing))) { rejected.push({ key, reason: "not_in_map" }); continue; }
-    if (!existing) {
-      // Con base conocida es la edición de una fila que ya se borró, no un alta.
-      if (r.baseUpdatedAt || !canWrite || (r.deletedAt && !canDelete)) { rejected.push({ key, reason: "not_in_map" }); continue; }
-      let created;
-      try {
-        created = await prisma.route.create({
+    const apply = async (tx: Tx): Promise<Outcome> => {
+      const existing = await tx.route.findUnique({ where: { id: r.id }, include: { createdBy: { select: { discordId: true } } } });
+      // Una ruta borrada con su cuenta (papelera + fantasma) no vuelve: como si no fuera de este mapa.
+      if (existing && (existing.clanId !== clanId || isErasedRoute(existing))) { return { rejected: { key, reason: "not_in_map" } }; }
+      if (!existing) {
+        // Con base conocida es la edición de una fila que ya se borró, no un alta.
+        if (r.baseUpdatedAt || !canWrite || (r.deletedAt && !canDelete)) { return { rejected: { key, reason: "not_in_map" } }; }
+        const created = await tx.route.create({
           data: { id: r.id, clanId, createdById: userId, notes: r.notes ?? null, status: r.status ?? "ACTIVE", deletedAt: r.deletedAt ? new Date(r.deletedAt) : null },
         });
-      } catch (e) {
-        if (!isUniqueViolation(e)) throw e;
-        const winner = await prisma.route.findUnique({ where: { id: r.id } });
-        if (!winner) throw e;
-        if (winner.clanId !== clanId) rejected.push({ key, reason: "not_in_map" });
-        else rejected.push({ key, reason: "stale", server: routeRow(winner) });
-        continue;
+        await logAudit(clanId, userId, "ROUTE_CREATE", created.id, { via: "sync" }, tx);
+        return { applied: { key, server: routeRow(created) } };
       }
-      await logAudit(clanId, userId, "ROUTE_CREATE", created.id, { via: "sync" });
-      applied.push({ key, server: routeRow(created) });
-      continue;
+      if (!canWrite || (!canDelete && flips(r.deletedAt, existing.deletedAt)) || !r.baseUpdatedAt || !sameInstant(existing.updatedAt, r.baseUpdatedAt)) {
+        return { rejected: { key, reason: "stale", server: routeRow(existing) } };
+      }
+      // Una ruta fusionada en otra no se restaura: sus saltos siguen vivos en el destino.
+      if (existing.deletedAt && r.deletedAt === null && await tx.routeHop.count({ where: { routeId: r.id, deletedAt: movedHopDeletedAt(existing.deletedAt) } })) {
+        return { rejected: { key, reason: "stale", server: routeRow(existing) } };
+      }
+      // Borrar lo ya borrado conserva la fecha del primer borrado: por ella se sabe qué
+      // saltos cayeron con la ruta.
+      const nextDeleted = r.deletedAt === undefined || !canDelete ? undefined : r.deletedAt ? (existing.deletedAt ?? new Date(r.deletedAt)) : null;
+      // La versión va también en la escritura: el borrado de una cuenta no espera al mapa.
+      const [updated] = await tx.route.updateManyAndReturn({
+        where: { id: r.id, updatedAt: existing.updatedAt },
+        data: {
+          notes: r.notes === undefined ? undefined : r.notes,
+          status: r.status,
+          disabledAt: r.status === "DISABLED" ? (existing.disabledAt ?? new Date()) : r.status === "ACTIVE" ? null : undefined,
+          deletedAt: nextDeleted,
+          version: { increment: 1 },
+        },
+      });
+      if (!updated) {
+        const winner = await tx.route.findUnique({ where: { id: r.id } });
+        return { rejected: winner ? { key, reason: "stale", server: routeRow(winner) } : { key, reason: "not_in_map" } };
+      }
+      // Borrar/restaurar la ruta entera es un hecho de ruta: se propaga a los
+      // saltos como hace la web (papelera por hop). Restaurar devuelve los
+      // saltos que cayeron con la ruta (mismo instante), no los borrados aparte.
+      if (nextDeleted && !existing.deletedAt) {
+        await tx.routeHop.updateMany({ where: { routeId: r.id, deletedAt: null }, data: { deletedAt: nextDeleted } });
+      } else if (nextDeleted === null && existing.deletedAt) {
+        await tx.routeHop.updateMany({ where: { routeId: r.id, deletedAt: existing.deletedAt }, data: { deletedAt: null } });
+      }
+      touchedRoutes.add(r.id);
+      return { applied: { key, server: routeRow(updated) } };
+    };
+    try {
+      settle(await withMapLock(clanId, apply));
+    } catch (e) {
+      // El mismo id se ha creado a la vez en otro mapa: la ruta es de aquel.
+      if (!isUniqueViolation(e)) throw e;
+      rejected.push({ key, reason: "not_in_map" });
     }
-    if (!canWrite || (!canDelete && flips(r.deletedAt, existing.deletedAt)) || !r.baseUpdatedAt || !sameInstant(existing.updatedAt, r.baseUpdatedAt)) {
-      rejected.push({ key, reason: "stale", server: routeRow(existing) });
-      continue;
-    }
-    // Una ruta fusionada en otra no se restaura: sus saltos siguen vivos en el destino.
-    if (existing.deletedAt && r.deletedAt === null && await prisma.routeHop.count({ where: { routeId: r.id, deletedAt: movedHopDeletedAt(existing.deletedAt) } })) {
-      rejected.push({ key, reason: "stale", server: routeRow(existing) });
-      continue;
-    }
-    const nextDeleted = r.deletedAt === undefined || !canDelete ? undefined : r.deletedAt ? new Date(r.deletedAt) : null;
-    // La versión va en la propia escritura: de dos subidas a la vez sobre la misma, solo entra una.
-    const [updated] = await prisma.route.updateManyAndReturn({
-      where: { id: r.id, updatedAt: existing.updatedAt },
-      data: {
-        notes: r.notes === undefined ? undefined : r.notes,
-        status: r.status,
-        disabledAt: r.status === "DISABLED" ? (existing.disabledAt ?? new Date()) : r.status === "ACTIVE" ? null : undefined,
-        deletedAt: nextDeleted,
-        version: { increment: 1 },
-      },
-    });
-    if (!updated) {
-      const winner = await prisma.route.findUnique({ where: { id: r.id } });
-      rejected.push(winner ? { key, reason: "stale", server: routeRow(winner) } : { key, reason: "not_in_map" });
-      continue;
-    }
-    // Borrar/restaurar la ruta entera es un hecho de ruta: se propaga a los
-    // saltos como hace la web (papelera por hop). Restaurar devuelve los
-    // saltos que cayeron con la ruta (mismo instante), no los borrados aparte.
-    if (nextDeleted && !existing.deletedAt) {
-      await prisma.routeHop.updateMany({ where: { routeId: r.id, deletedAt: null }, data: { deletedAt: nextDeleted } });
-    } else if (nextDeleted === null && existing.deletedAt) {
-      await prisma.routeHop.updateMany({ where: { routeId: r.id, deletedAt: existing.deletedAt }, data: { deletedAt: null } });
-    }
-    touchedRoutes.add(r.id);
-    applied.push({ key, server: routeRow(updated) });
   }
 
   for (const h of hopsByKey.values()) {
     const key: ChangeKey = { kind: "hop", routeId: h.routeId, fromZone: h.fromZone, toZone: h.toZone };
-    const route = await prisma.route.findUnique({ where: { id: h.routeId }, select: { clanId: true, deletedAt: true, createdBy: { select: { discordId: true } } } });
-    if (!route || route.clanId !== clanId || isErasedRoute(route)) { rejected.push({ key, reason: "not_in_map" }); continue; }
-    const natural = { routeId: h.routeId, fromZoneId: zoneId.get(h.fromZone)!, toZoneId: zoneId.get(h.toZone)! };
-    const existing = await prisma.routeHop.findUnique({
-      where: { routeId_fromZoneId_toZoneId: natural },
-      include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } },
-    });
-    const data = {
-      order: h.order, portalSize: h.portalSize, expiresAt: new Date(h.expiresAt),
-      status: h.status ?? "ACTIVE", statusNote: h.statusNote ?? null,
-      // En una ruta de la papelera no hay saltos vivos: el que llegue cae con ella y
-      // vuelve si se restaura.
-      deletedAt: h.deletedAt ? new Date(h.deletedAt) : route.deletedAt,
-    };
-    if (!existing) {
-      if (h.baseUpdatedAt || !canWrite || (h.deletedAt && !canDelete)) { rejected.push({ key, reason: "stale", server: missingHop(h) }); continue; }
-      let createdHop;
-      try {
-        createdHop = await prisma.routeHop.create({ data: { ...natural, ...data }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
-      } catch (e) {
-        if (!isUniqueViolation(e)) throw e;
-        const winner = await prisma.routeHop.findUnique({ where: { routeId_fromZoneId_toZoneId: natural }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
-        if (!winner) throw e;
-        rejected.push({ key, reason: "stale", server: hopRow(winner) });
-        continue;
+    settle(await withMapLock(clanId, async (tx): Promise<Outcome> => {
+      const route = await tx.route.findUnique({ where: { id: h.routeId }, select: { clanId: true, deletedAt: true, createdBy: { select: { discordId: true } } } });
+      if (!route || route.clanId !== clanId || isErasedRoute(route)) { return { rejected: { key, reason: "not_in_map" } }; }
+      const natural = { routeId: h.routeId, fromZoneId: zoneId.get(h.fromZone)!, toZoneId: zoneId.get(h.toZone)! };
+      const existing = await tx.routeHop.findUnique({
+        where: { routeId_fromZoneId_toZoneId: natural },
+        include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } },
+      });
+      const data = {
+        order: h.order, portalSize: h.portalSize, expiresAt: new Date(h.expiresAt),
+        status: h.status ?? "ACTIVE", statusNote: h.statusNote ?? null,
+        // En una ruta de la papelera no hay saltos vivos: el que llegue cae con ella y
+        // vuelve si se restaura.
+        deletedAt: h.deletedAt ? new Date(h.deletedAt) : route.deletedAt,
+      };
+      if (!existing) {
+        if (h.baseUpdatedAt || !canWrite || (h.deletedAt && !canDelete)) { return { rejected: { key, reason: "stale", server: missingHop(h) } }; }
+        const createdHop = await tx.routeHop.create({ data: { ...natural, ...data }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
+        touchedRoutes.add(h.routeId);
+        return { applied: { key, server: hopRow(createdHop) } };
+      }
+      if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && flips(h.deletedAt, existing.deletedAt)) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
+        return { rejected: { key, reason: "stale", server: hopRow(existing) } };
+      }
+      const statusChanged = h.status !== undefined && h.status !== existing.status;
+      const [updatedHop] = await tx.routeHop.updateManyAndReturn({
+        where: { id: existing.id, updatedAt: existing.updatedAt },
+        data: { ...data, ...(canDelete ? {} : { deletedAt: existing.deletedAt }), statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },
+      });
+      if (!updatedHop) {
+        const winner = await tx.routeHop.findUnique({ where: { routeId_fromZoneId_toZoneId: natural }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
+        return { rejected: { key, reason: "stale", server: winner ? hopRow(winner) : missingHop(h) } };
       }
       touchedRoutes.add(h.routeId);
-      applied.push({ key, server: hopRow(createdHop) });
-      continue;
-    }
-    if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && flips(h.deletedAt, existing.deletedAt)) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
-      rejected.push({ key, reason: "stale", server: hopRow(existing) });
-      continue;
-    }
-    const statusChanged = h.status !== undefined && h.status !== existing.status;
-    const [updatedHop] = await prisma.routeHop.updateManyAndReturn({
-      where: { id: existing.id, updatedAt: existing.updatedAt },
-      data: { ...data, ...(canDelete ? {} : { deletedAt: existing.deletedAt }), statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },
-    });
-    if (!updatedHop) {
-      const winner = await prisma.routeHop.findUnique({ where: { routeId_fromZoneId_toZoneId: natural }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
-      rejected.push({ key, reason: "stale", server: winner ? hopRow(winner) : missingHop(h) });
-      continue;
-    }
-    touchedRoutes.add(h.routeId);
-    applied.push({ key, server: hopRow({ ...updatedHop, fromZone: existing.fromZone, toZone: existing.toZone }) });
+      return { applied: { key, server: hopRow({ ...updatedHop, fromZone: existing.fromZone, toZone: existing.toZone }) } };
+    }));
   }
 
   for (const routeId of touchedRoutes) await logAudit(clanId, userId, "ROUTE_UPDATE", routeId, { via: "sync" });

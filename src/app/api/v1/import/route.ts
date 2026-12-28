@@ -6,6 +6,7 @@ import { apiError, internalError } from "@/lib/api-error";
 import { decodeRouteCode } from "@/lib/route-codec";
 import { createPersonalMap, MAX_PERSONAL_MAPS } from "@/lib/personal-maps";
 import { logAudit } from "@/lib/audit";
+import { withMapLock } from "@/lib/map-lock";
 import { touchGuest } from "@/lib/guest";
 import { createLimiter, consumeToken } from "@/lib/rate-limit";
 
@@ -51,13 +52,14 @@ export async function POST(req: Request) {
     }
     const seen = new Set<string>();
     const hops = decoded.route.hops.filter((h) => { const k = `${h.fromZone}>${h.toZone}`; if (seen.has(k)) return false; seen.add(k); return true; });
-    const route = await prisma.route.create({
+    const clanId = map.id;
+    const route = await withMapLock(clanId, (tx) => tx.route.create({
       data: {
-        clanId: map.id, createdById: me.userId, notes: decoded.route.notes ?? null,
+        clanId, createdById: me.userId, notes: decoded.route.notes ?? null,
         hops: { create: hops.map((h, i) => ({ order: i, fromZoneId: zoneId.get(h.fromZone)!, toZoneId: zoneId.get(h.toZone)!, portalSize: h.portalSize, expiresAt: h.expiresAt, status: h.status, statusNote: h.statusNote ?? null })) },
       },
       select: { id: true },
-    });
+    }));
     await logAudit(map.id, me.userId, "ROUTE_CREATE", route.id, { via: "import", hopCount: hops.length });
     await touchGuest(me.userId);
     return NextResponse.json({ clanId: map.id, routeId: route.id }, { status: 201 });

@@ -4,10 +4,11 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
-import { parseIfMatch, VersionMismatchError } from "@/lib/version-check";
+import { parseIfMatch } from "@/lib/version-check";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
 import { trashDeadline } from "@/lib/trash";
+import { withMapLock } from "@/lib/map-lock";
 
 const patchLim = createLimiter({ windowMs: 60_000, max: 60 });
 
@@ -66,29 +67,29 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   const rl = consumeToken(patchLim, session.user.id);
   if (!rl.ok) return apiError("RATE_LIMITED", 429, "Demasiadas actualizaciones", { retryAfterMs: rl.retryAfterMs });
 
-  const current = await prisma.route.findFirst({ where: { id: routeId, clanId, deletedAt: null } });
-  if (!current) return apiError("NOT_FOUND", 404, "Ruta no encontrada");
-
   const ifMatch = parseIfMatch(request.headers.get("if-match"));
-  if (ifMatch !== null && ifMatch !== current.version) {
-    return apiError("CONFLICT", 409, "Alguien ya editó esta ruta; recarga", { currentVersion: current.version });
-  }
-
+  const userId = session.user.id;
   try {
-    const updated = await prisma.route.update({
-      where: { id: routeId },
-      data: {
-        notes: parsed.data.notes === undefined ? undefined : parsed.data.notes,
-        status: parsed.data.status,
-        disabledAt: wantsDisable ? new Date() : null,
-        disabledById: wantsDisable ? session.user.id : null,
-        version: { increment: 1 },
-      },
+    return await withMapLock(clanId, async (tx) => {
+      const current = await tx.route.findFirst({ where: { id: routeId, clanId, deletedAt: null } });
+      if (!current) return apiError("NOT_FOUND", 404, "Ruta no encontrada");
+      if (ifMatch !== null && ifMatch !== current.version) {
+        return apiError("CONFLICT", 409, "Alguien ya editó esta ruta; recarga", { currentVersion: current.version });
+      }
+      const updated = await tx.route.update({
+        where: { id: routeId },
+        data: {
+          notes: parsed.data.notes === undefined ? undefined : parsed.data.notes,
+          status: parsed.data.status,
+          disabledAt: wantsDisable ? new Date() : null,
+          disabledById: wantsDisable ? userId : null,
+          version: { increment: 1 },
+        },
+      });
+      await logAudit(clanId, userId, wantsDisable ? "ROUTE_DISABLE" : "ROUTE_UPDATE", routeId, parsed.data as Record<string, unknown>, tx);
+      return NextResponse.json(updated);
     });
-    await logAudit(clanId, session.user.id, wantsDisable ? "ROUTE_DISABLE" : "ROUTE_UPDATE", routeId, parsed.data as Record<string, unknown>);
-    return NextResponse.json(updated);
   } catch (err) {
-    if (err instanceof VersionMismatchError) return apiError("CONFLICT", 409, "version mismatch", { currentVersion: err.currentVersion });
     return internalError(err);
   }
 }
@@ -123,49 +124,42 @@ export async function DELETE(req: Request, { params }: RouteParams) {
     }
   }
 
-  // Soft-delete: solo marcamos hops con deletedAt = now(). El barrido
-  // lazy de GET hace hard-delete después de 2 días. Esto da una
-  // ventana de recuperación para revertir borrados accidentales —
-  // basta con poner deletedAt = null para los hops afectados.
-  const route = await prisma.route.findFirst({
-    where: { id: routeId, clanId },
-    include: { hops: { where: { deletedAt: null } } },
-  });
-  if (!route) return apiError("NOT_FOUND", 404, "Ruta no encontrada");
+  // Soft-delete: se marcan con deletedAt y quedan en la papelera hasta que el barrido
+  // de fondo los elimina (TRASH_TTL_MS).
+  // Ruta y saltos van juntos, con el mapa cerrado y la misma fecha: por ella se sabe qué
+  // saltos cayeron con la ruta cuando la app la restaura.
+  const userId = session.user.id;
+  try {
+    return await withMapLock(clanId, async (tx) => {
+      const route = await tx.route.findFirst({
+        where: { id: routeId, clanId },
+        include: { hops: { where: { deletedAt: null }, select: { id: true } } },
+      });
+      if (!route) return apiError("NOT_FOUND", 404, "Ruta no encontrada");
+      const alive = route.hops.map((h) => h.id);
+      const targetHopIds = hopIdsToDelete ? alive.filter((id) => hopIdsToDelete.includes(id)) : alive;
+      if (hopIdsToDelete && targetHopIds.length === 0) {
+        return apiError("VALIDATION_ERROR", 400, "Ningún hopId pertenece a la ruta");
+      }
+      // Repetir un borrado ya hecho no cambia nada: conserva su fecha.
+      if (route.deletedAt && targetHopIds.length === 0) return new NextResponse(null, { status: 204 });
 
-  const now = new Date();
-  let targetHopIds: number[];
-  let action: "ROUTE_DELETE" | "ROUTE_HOPS_DELETE";
-
-  if (hopIdsToDelete) {
-    const ownedHopIds = new Set(route.hops.map((h) => h.id));
-    targetHopIds = hopIdsToDelete.filter((id) => ownedHopIds.has(id));
-    if (targetHopIds.length === 0) {
-      return apiError("VALIDATION_ERROR", 400, "Ningún hopId pertenece a la ruta");
-    }
-    // Si vamos a "vaciar" la route (todos los hops vivos pasan a
-    // soft-deleted) la marcamos con la acción de Route entera para
-    // que la audit log lo refleje.
-    const willEmptyRoute = targetHopIds.length === route.hops.length;
-    action = willEmptyRoute ? "ROUTE_DELETE" : "ROUTE_HOPS_DELETE";
-  } else {
-    targetHopIds = route.hops.map((h) => h.id);
-    action = "ROUTE_DELETE";
+      // Si no queda ningún salto vivo, se va la ruta entera.
+      const wholeRoute = targetHopIds.length === alive.length;
+      const now = new Date();
+      await tx.routeHop.updateMany({ where: { id: { in: targetHopIds } }, data: { deletedAt: now } });
+      await tx.route.update({
+        where: { id: routeId },
+        data: { version: { increment: 1 }, ...(wholeRoute ? { deletedAt: now } : {}) },
+      });
+      await logAudit(clanId, userId, wholeRoute ? "ROUTE_DELETE" : "ROUTE_HOPS_DELETE", routeId, {
+        hopIds: targetHopIds,
+        softDeletedAt: now.toISOString(),
+        recoverableUntil: trashDeadline(now).toISOString(),
+      }, tx);
+      return new NextResponse(null, { status: 204 });
+    });
+  } catch (err) {
+    return internalError(err);
   }
-
-  await prisma.routeHop.updateMany({
-    where: { id: { in: targetHopIds }, deletedAt: null },
-    data: { deletedAt: now },
-  });
-  await prisma.route.update({
-    where: { id: routeId },
-    data: { version: { increment: 1 }, ...(action === "ROUTE_DELETE" ? { deletedAt: now } : {}) },
-  });
-  await logAudit(clanId, session.user.id, action, routeId, {
-    hopIds: targetHopIds,
-    softDeletedAt: now.toISOString(),
-    recoverableUntil: trashDeadline(now).toISOString(),
-  });
-
-  return new NextResponse(null, { status: 204 });
 }

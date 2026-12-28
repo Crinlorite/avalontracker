@@ -1,16 +1,25 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
+import { withMapLock, type Tx } from "@/lib/map-lock";
+import { MAX_ADD_MINUTES } from "@/lib/time";
 
+// `addMinutes` suma sobre el tiempo que tenga el portal al guardar (o desde ahora, si ya
+// ha caducado): dos personas que suman a la vez no se pisan. `expiresAt` fija la hora.
 const patchSchema = z.object({
   expiresAt: z.string().datetime().optional(),
+  addMinutes: z.number().int().min(1).max(MAX_ADD_MINUTES).optional(),
   status: z.enum(["ACTIVE", "EXPIRED", "COLLAPSED", "WATCHED"]).optional(),
   statusNote: z.string().max(100).nullable().optional(),
-}).strict();
+}).strict().refine((d) => d.expiresAt === undefined || d.addMinutes === undefined, { message: "expiresAt y addMinutes no van juntos" });
+
+// El salto, si sigue vivo en una ruta viva de este mapa.
+function livingHop(tx: Tx, clanId: string, routeId: string, id: number) {
+  return tx.routeHop.findFirst({ where: { id, routeId, deletedAt: null, route: { clanId, deletedAt: null } } });
+}
 
 type RouteParams = { params: Promise<{ clanId: string; routeId: string; hopId: string }> };
 
@@ -31,31 +40,35 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("VALIDATION_ERROR", 400, "Datos inválidos", { issues: parsed.error.issues });
 
-  const hop = await prisma.routeHop.findFirst({ where: { id: hopIdInt, routeId }, include: { route: true } });
-  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null || hop.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
-
-  const updated = await prisma.routeHop.update({
-    where: { id: hopIdInt },
-    data: {
-      expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : undefined,
-      status: parsed.data.status,
-      statusNote: parsed.data.statusNote === undefined ? undefined : parsed.data.statusNote,
-      statusSetById: parsed.data.status !== undefined ? session.user.id : undefined,
-      statusSetAt: parsed.data.status !== undefined ? new Date() : undefined,
-    },
-  });
-
-  await prisma.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });
-
-  await logAudit(
-    clanId,
-    session.user.id,
-    parsed.data.status !== undefined ? "HOP_STATUS_CHANGED" : "HOP_EXTENDED",
-    String(hopIdInt),
-    parsed.data as Record<string, unknown>,
-  );
-
-  return NextResponse.json(updated);
+  const userId = session.user.id;
+  const { addMinutes, status, statusNote } = parsed.data;
+  try {
+    return await withMapLock(clanId, async (tx) => {
+      const hop = await livingHop(tx, clanId, routeId, hopIdInt);
+      if (!hop) return apiError("NOT_FOUND", 404, "Hop no encontrado");
+      const now = Date.now();
+      const expiresAt = addMinutes !== undefined ? new Date(Math.max(hop.expiresAt.getTime(), now) + addMinutes * 60_000)
+        : parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : undefined;
+      const updated = await tx.routeHop.update({
+        where: { id: hopIdInt },
+        data: {
+          expiresAt,
+          status,
+          statusNote,
+          statusSetById: status !== undefined ? userId : undefined,
+          statusSetAt: status !== undefined ? new Date(now) : undefined,
+        },
+      });
+      await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });
+      await logAudit(clanId, userId, status !== undefined ? "HOP_STATUS_CHANGED" : "HOP_EXTENDED", String(hopIdInt), {
+        ...parsed.data,
+        ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
+      }, tx);
+      return NextResponse.json(updated);
+    });
+  } catch (err) {
+    return internalError(err);
+  }
 }
 
 export async function DELETE(_req: Request, { params }: RouteParams) {
@@ -72,21 +85,21 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   const hopIdInt = Number(hopId);
   if (!Number.isInteger(hopIdInt)) return apiError("VALIDATION_ERROR", 400, "hopId inválido");
 
-  const hop = await prisma.routeHop.findFirst({ where: { id: hopIdInt, routeId }, include: { route: true } });
-  if (!hop || hop.route.clanId !== clanId || hop.route.deletedAt !== null || hop.deletedAt !== null) return apiError("NOT_FOUND", 404, "Hop no encontrado");
-
-  // A la papelera (7 días), como al borrar por saltos desde la lista: así el
-  // borrado se sincroniza con la app. Con el último salto vivo va también la
-  // ruta entera, en el mismo instante. La ruta se actualiza primero: el bloqueo de
-  // su fila ordena dos borrados simultáneos y cada uno cuenta lo que queda de verdad.
-  const now = new Date();
-  await prisma.$transaction(async (tx) => {
-    await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });
-    await tx.routeHop.update({ where: { id: hopIdInt }, data: { deletedAt: now } });
-    const alive = await tx.routeHop.count({ where: { routeId, deletedAt: null } });
-    if (alive === 0) await tx.route.update({ where: { id: routeId }, data: { deletedAt: now } });
-  });
-  await logAudit(clanId, session.user.id, "HOP_DELETE", String(hopIdInt));
-
-  return new NextResponse(null, { status: 204 });
+  // A la papelera (7 días), como al borrar por saltos desde la lista: así el borrado se
+  // sincroniza con la app. Con el último salto vivo va también la ruta entera, en el
+  // mismo instante.
+  const userId = session.user.id;
+  try {
+    return await withMapLock(clanId, async (tx) => {
+      if (!(await livingHop(tx, clanId, routeId, hopIdInt))) return apiError("NOT_FOUND", 404, "Hop no encontrado");
+      const now = new Date();
+      await tx.routeHop.update({ where: { id: hopIdInt }, data: { deletedAt: now } });
+      const alive = await tx.routeHop.count({ where: { routeId, deletedAt: null } });
+      await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 }, ...(alive === 0 ? { deletedAt: now } : {}) } });
+      await logAudit(clanId, userId, "HOP_DELETE", String(hopIdInt), undefined, tx);
+      return new NextResponse(null, { status: 204 });
+    });
+  } catch (err) {
+    return internalError(err);
+  }
 }

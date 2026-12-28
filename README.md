@@ -27,7 +27,7 @@ Herramienta colaborativa para mapear los **Caminos de Avalon** (Roads of Avalon)
 
 ### Mapas personales (sin Discord)
 - **`/map`** crea un mapa personal en un clic, sin cuenta: se abre una **cuenta de invitado** vinculada al navegador.
-- Al entrar con Discord, los mapas del invitado **pasan a la cuenta real** (cookie firmada de 10 min + fusión en el callback de Discord).
+- Al entrar con Discord, los mapas del invitado **pasan a la cuenta real** (cookie firmada de 20 min + fusión en el callback de Discord; si no se pueden pasar, sigue la sesión de invitado).
 - Un mapa personal se puede **convertir en mapa de clan** (mismos requisitos que crear un clan: Vigil Bot + owner/admin del servidor). Mismo id, mismas rutas.
 - Invitados sin actividad durante 30 días se borran con sus mapas. Máximo 3 mapas personales por persona.
 
@@ -303,7 +303,8 @@ Datos del juego © Sandbox Interactive, vía `ao-data/ao-bin-dumps`; precios del
 - `POST /api/clans/:clanId/routes` — CONTRIBUTOR
 - `PATCH /api/clans/:clanId/routes/:id` — CONTRIBUTOR (con `If-Match: v=N`)
 - `DELETE /api/clans/:clanId/routes/:id?hops=...` — EDITOR (soft-delete o hops parciales)
-- `POST /api/clans/:clanId/routes/:id/restore` — EDITOR (recuperar de la papelera)
+- `PATCH /api/clans/:clanId/routes/:id/hops/:hopId` — CONTRIBUTOR (`addMinutes` suma tiempo al portal; `expiresAt` fija la hora)
+- `POST /api/clans/:clanId/routes/:id/restore` — EDITOR (recuperar de la papelera; con todos los portales caducados pide `extendMinutes`)
 - `POST /api/clans/:clanId/routes/:id/discord-push` — CONTRIBUTOR (multipart con imagen opcional)
 
 ### Zonas / pathfinding
