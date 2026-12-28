@@ -128,7 +128,7 @@ export function Sidebar() {
 
         {isGuest && (
           <button
-            onClick={() => keepMapsWithDiscord(pathname, () => showStickyError(t("deletion.mergeBlocked"), t("common.close")))}
+            onClick={() => keepMapsWithDiscord(pathname, (key) => showStickyError(t(key), t("common.close")))}
             className="mb-2 rounded-md bg-[#5865F2] px-3 py-2 text-sm font-semibold text-white hover:bg-[#4752c4]"
           >{t("guest.banner.cta")}</button>
         )}

@@ -7,7 +7,7 @@ import { runBackgroundJobs } from "./background-jobs";
 
 vi.mock("@/lib/account-deletion/delete-account", async (orig) => {
   const m = await orig<typeof import("@/lib/account-deletion/delete-account")>();
-  return { ...m, deleteAccount: vi.fn(m.deleteAccount) };
+  return { ...m, deleteAccount: vi.fn(m.deleteAccount), restampAfterCommit: vi.fn(m.restampAfterCommit) };
 });
 process.env.AUTH_SECRET = "test-secret-for-guest-purge-0123456789ab";
 
@@ -67,6 +67,31 @@ describe("purga de invitados inactivos", () => {
     expect(await guest.purgeIdleGuests()).toBe(0);
     expect(await prisma.user.findUnique({ where: { id: g.id } })).not.toBeNull();
     await reqs.cancelPendingRequest(prisma, g.id);
+    expect(await guest.purgeIdleGuests()).toBe(1);
+  });
+
+  it("un invitado que vuelve a usar su mapa mientras se purga a otro no se borra", async () => {
+    const { touchMapOwner } = await import("@/lib/guest-activity");
+    const first = await idleGuest(40); const back = await idleGuest(35);
+    await prisma.user.update({ where: { id: first.id }, data: { createdAt: new Date(Date.now() - 50 * DAY) } });
+    await prisma.user.update({ where: { id: back.id }, data: { createdAt: new Date(Date.now() - 45 * DAY) } });
+    const map = await personalMap(prisma, back.id);
+    await prisma.clan.update({ where: { id: map.id }, data: { updatedAt: new Date(Date.now() - 35 * DAY) } });
+    // Los dos están ya elegidos; al terminar con el primero, alguien abre el mapa del segundo.
+    vi.mocked(del.restampAfterCommit).mockImplementationOnce(async (_db, r) => { await touchMapOwner(map.id); return r.stamp; });
+    expect(await guest.purgeIdleGuests()).toBe(1);
+    expect(await prisma.user.findUnique({ where: { id: first.id } })).toBeNull();
+    expect(await prisma.user.findUnique({ where: { id: back.id } })).not.toBeNull();
+    expect(await prisma.clan.findUnique({ where: { id: map.id } })).not.toBeNull();
+  });
+
+  it("una solicitud de borrado que llega durante la purga también la frena", async () => {
+    const first = await idleGuest(40); const asks = await idleGuest(35);
+    await prisma.user.update({ where: { id: first.id }, data: { createdAt: new Date(Date.now() - 50 * DAY) } });
+    vi.mocked(del.restampAfterCommit).mockImplementationOnce(async (_db, r) => { await reqs.createDeletionRequest(prisma, { userId: asks.id, via: "web" }); return r.stamp; });
+    expect(await guest.purgeIdleGuests()).toBe(1);
+    expect(await prisma.user.findUnique({ where: { id: asks.id } })).not.toBeNull();
+    await reqs.cancelPendingRequest(prisma, asks.id);
     expect(await guest.purgeIdleGuests()).toBe(1);
   });
 

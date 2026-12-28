@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { apiError } from "@/lib/api-error";
-import { CLAIM_COOKIE, signClaim } from "@/lib/guest";
+import { CLAIM_COOKIE, CLAIM_TTL_MS, signClaim } from "@/lib/guest";
 import { hasPendingDeletion } from "@/lib/account-deletion/requests";
 
 // Paso previo a «entrar con Discord» desde una sesión de invitado: deja
-// una cookie firmada (10 min) con el id del invitado. El callback de
+// una cookie firmada (20 min) con el id del invitado. El callback de
 // Discord la verifica y pasa sus mapas a la cuenta real (lib/auth.ts).
 export async function POST() {
   const session = await auth();
@@ -24,7 +24,7 @@ export async function POST() {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 10 * 60,
+    maxAge: CLAIM_TTL_MS / 1000,
   });
   return res;
 }

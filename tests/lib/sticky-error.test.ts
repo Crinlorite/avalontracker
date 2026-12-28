@@ -42,10 +42,9 @@ it("pedir y anular sacan sus errores con showStickyError", () => {
   for (const s of [modal, banner]) expect(s).not.toContain("toast.error(");
 });
 
-it("«anula la solicitud antes de entrar con Discord» tampoco se va solo", () => {
+it("lo que impide entrar con Discord conservando los mapas tampoco se va solo", () => {
   for (const f of ["components/link/LinkApp.tsx", "components/layout/Sidebar.tsx", "components/clan/ConvertToClan.tsx", "app/(auth)/dashboard/page.tsx"]) {
     const s = SRC(f);
-    expect(s, f).toContain('showStickyError(t("deletion.mergeBlocked"), t("common.close"))');
-    expect(s, f).not.toContain('toast.error(t("deletion.mergeBlocked"))');
+    expect(s, f).toMatch(/keepMapsWithDiscord\([^\n]*\(key\) => showStickyError\(t\(key\), t\("common\.close"\)\)\)/);
   }
 });

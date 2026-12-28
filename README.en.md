@@ -27,7 +27,7 @@ Collaborative tool for mapping the **Roads of Avalon** (Caminos de Avalon) of Al
 
 ### Personal maps (no Discord)
 - **`/map`** creates a personal map in one click, with no account: a **guest account** linked to the browser is opened.
-- Signing in with Discord later **moves the guest's maps to the real account** (10-minute signed cookie + merge in the Discord callback).
+- Signing in with Discord later **moves the guest's maps to the real account** (20-minute signed cookie + merge in the Discord callback; if they cannot be moved, the guest session stays).
 - A personal map can be **turned into a guild map** (same requirements as creating a clan: Vigil Bot + owner/admin of the server). Same id, same routes.
 - Guests with no activity for 30 days are deleted with their maps. Up to 3 personal maps per person.
 

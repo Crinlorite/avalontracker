@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { signBody, verifySignature } from "@/lib/hmac";
 import { logger } from "@/lib/logger";
 import { deleteAccount, restampAfterCommit } from "@/lib/account-deletion/delete-account";
-import { scrubClosedRequests } from "@/lib/account-deletion/requests";
+import { hasPendingDeletion, scrubClosedRequests } from "@/lib/account-deletion/requests";
 
 export { touchGuest } from "@/lib/guest-activity";
 
@@ -12,11 +13,13 @@ export { touchGuest } from "@/lib/guest-activity";
 // sintéticos; la sesión es el mismo JWT de NextAuth (proveedor «guest»).
 //
 // Reclamar: antes de entrar con Discord, el invitado pide una cookie
-// firmada (HMAC con AUTH_SECRET, 10 min) con su id. En el callback de
+// firmada (HMAC con AUTH_SECRET, 20 min) con su id. En el callback de
 // Discord se verifica y se pasan sus datos a la cuenta real.
 
 export const CLAIM_COOKIE = "avalon_guest_claim";
-const CLAIM_TTL_MS = 10 * 60 * 1000;
+// Más que los 15 min que da Auth.js para volver de Discord: quien tarde (crear la cuenta,
+// verificación en dos pasos) no entra sin sus mapas.
+export const CLAIM_TTL_MS = 20 * 60 * 1000;
 // Invitados sin actividad durante este tiempo se borran con sus mapas.
 export const GUEST_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -57,6 +60,12 @@ export function verifyClaim(value: string | undefined, now = Date.now()): string
   return guestId;
 }
 
+// Reserva la cuenta hasta el final de la transacción: la purga y la fusión de un mismo
+// invitado van una detrás de otra, y quien llega después ve lo que hizo la primera.
+async function lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+}
+
 // La fusión se deshace: el invitado tiene una solicitud de borrado pendiente.
 class MergeBlockedByDeletion extends Error {}
 
@@ -68,6 +77,7 @@ class MergeBlockedByDeletion extends Error {}
 export async function mergeGuestInto(guestId: string, userId: string): Promise<number> {
   if (guestId === userId) return 0;
   return prisma.$transaction(async (tx) => {
+    await lockUser(tx, guestId);
     const guest = await tx.user.findUnique({ where: { id: guestId }, select: { isGuest: true } });
     const target = await tx.user.findUnique({ where: { id: userId }, select: { isGuest: true } });
     if (!guest?.isGuest || !target || target.isGuest) return 0;
@@ -105,18 +115,22 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
 // Un invitado SÍ puede haber entrado en mapas de otros (por enlace): se borra con
 // el mismo borrado que una cuenta normal. Los que tienen una solicitud de borrado
 // pendiente no se tocan: su borrado pasa por la ejecución manual. Un fallo con uno
-// no para a los demás (se reintenta en la pasada siguiente). Devuelve cuántos se
-// han purgado de verdad.
+// no para a los demás (se reintenta en la pasada siguiente). La lista se hace de una vez,
+// así que cada cuenta se vuelve a comprobar, ya reservada, justo antes de borrarla: si
+// alguien ha usado sus mapas entretanto, se queda. Devuelve cuántos se han purgado.
 export async function purgeIdleGuests(now = Date.now()): Promise<number> {
   const cutoff = new Date(now - GUEST_IDLE_MS);
+  const isIdle: Prisma.UserWhereInput = {
+    isGuest: true,
+    OR: [{ lastSeenAt: { lt: cutoff } }, { lastSeenAt: null, createdAt: { lt: cutoff } }],
+    clansCreated: { none: { OR: [
+      { routes: { some: { OR: [{ updatedAt: { gte: cutoff } }, { hops: { some: { updatedAt: { gte: cutoff } } } }] } } },
+      { auditLogs: { some: { createdAt: { gte: cutoff } } } },
+    ] } },
+  };
   const idle = await prisma.user.findMany({
     where: {
-      isGuest: true,
-      OR: [{ lastSeenAt: { lt: cutoff } }, { lastSeenAt: null, createdAt: { lt: cutoff } }],
-      clansCreated: { none: { OR: [
-        { routes: { some: { OR: [{ updatedAt: { gte: cutoff } }, { hops: { some: { updatedAt: { gte: cutoff } } } }] } } },
-        { auditLogs: { some: { createdAt: { gte: cutoff } } } },
-      ] } },
+      ...isIdle,
       id: { notIn: (await prisma.accountDeletionRequest.findMany({ where: { status: "PENDING", isGuest: true }, select: { userId: true } }))
         .map((r) => r.userId).filter((id): id is string => id !== null) },
     },
@@ -127,7 +141,13 @@ export async function purgeIdleGuests(now = Date.now()): Promise<number> {
   let purged = 0;
   for (const { id } of idle) {
     try {
-      const r = await prisma.$transaction((tx) => deleteAccount(tx, id), { maxWait: 10_000, timeout: 120_000 });
+      const r = await prisma.$transaction(async (tx) => {
+        await lockUser(tx, id);
+        const still = await tx.user.findFirst({ where: { ...isIdle, id }, select: { id: true } });
+        if (!still || await hasPendingDeletion(tx, id)) return null;
+        return deleteAccount(tx, id);
+      }, { maxWait: 10_000, timeout: 120_000 });
+      if (!r) continue;
       await restampAfterCommit(prisma, r);
       purged++;
     } catch (err) {

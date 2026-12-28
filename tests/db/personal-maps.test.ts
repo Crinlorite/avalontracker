@@ -63,7 +63,9 @@ describe("claim cookie", () => {
     expect(guest.verifyClaim(`cother1234567890x.${exp}.${sig}`)).toBeNull();
     expect(guest.verifyClaim(`cabc1234567890xyz.${exp}.${"0".repeat(64)}`)).toBeNull();
     expect(guest.verifyClaim(`cabc1234567890xyz.${Number(exp) + 1}.${sig}`)).toBeNull();
-    expect(guest.verifyClaim(guest.signClaim("cabc1234567890xyz", Date.now() - 11 * 60 * 1000))).toBeNull();
+    expect(guest.verifyClaim(guest.signClaim("cabc1234567890xyz", Date.now() - guest.CLAIM_TTL_MS - 1))).toBeNull();
+    // Auth.js da 15 min para volver de Discord: la reclamación dura más.
+    expect(guest.CLAIM_TTL_MS).toBeGreaterThan(15 * 60 * 1000);
     for (const bad of ["", "a.b", "a.b.c.d", "x".repeat(500), "cabc1234567890xyz.1.zz"]) expect(guest.verifyClaim(bad)).toBeNull();
     expect(guest.verifyClaim(undefined)).toBeNull();
     const prev = process.env.AUTH_SECRET;

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMe } from "@/hooks/useMe";
 import { useMyClans } from "@/hooks/useMyClans";
 import { roleLabel, roleBadgeColor } from "@/lib/role-ui";
@@ -16,6 +17,9 @@ export default function DashboardPage() {
   const { clans, mutate } = useMyClans();
   const [showCreate, setShowCreate] = useState(false);
   const { t } = useLanguage();
+
+  // Vuelta de Discord sin haber podido pasar los mapas (lib/auth.ts): sigue la sesión de invitado.
+  const keepFailed = useSearchParams().get("guest") === "keep-failed";
 
   const isGuest = me?.isGuest === true;
   const name = isGuest
@@ -32,6 +36,10 @@ export default function DashboardPage() {
         <p className="text-sm text-slate-400">{t("dashboard.subtitle")}</p>
       </PageHeader>
 
+      {isGuest && keepFailed && (
+        <p role="alert" className="rounded-xl border border-red-800 bg-red-950/40 p-4 text-sm text-red-200">{t("guest.keepFailed")}</p>
+      )}
+
       {isGuest && (
         <section className="flex flex-col gap-3 rounded-xl border border-[#5865F2]/50 bg-[#5865F2]/10 p-5 md:flex-row md:items-center">
           <div className="flex-1">
@@ -39,7 +47,7 @@ export default function DashboardPage() {
             <p className="mt-1 text-sm text-slate-300">{t("guest.banner.body")}</p>
           </div>
           <button
-            onClick={() => keepMapsWithDiscord("/dashboard", () => showStickyError(t("deletion.mergeBlocked"), t("common.close")))}
+            onClick={() => keepMapsWithDiscord("/dashboard", (key) => showStickyError(t(key), t("common.close")))}
             className="rounded-lg bg-[#5865F2] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4752c4]"
           >{t("guest.banner.cta")}</button>
         </section>

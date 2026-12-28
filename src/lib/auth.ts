@@ -44,7 +44,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       const avatar = (profile as { avatar?: string })?.avatar ?? null;
       const globalNickname = (profile as { global_name?: string })?.global_name ?? null;
 
-      await prisma.user.upsert({
+      const saved = await prisma.user.upsert({
         where: { discordId },
         create: {
           discordId,
@@ -62,6 +62,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           image: user.image ?? null,
         },
       });
+
+      // Desde una sesión de invitado (cookie firmada puesta por /api/guest/claim) se
+      // pasan antes sus mapas. Si no se puede, no se cambia de cuenta: la sesión de
+      // invitado, que es la que los ve, sigue abierta y se puede reintentar.
+      try {
+        const jar = await cookies();
+        const guestId = verifyClaim(jar.get(CLAIM_COOKIE)?.value);
+        if (guestId) {
+          const moved = await mergeGuestInto(guestId, saved.id);
+          logger.info({ moved }, "guest merged into discord account");
+          jar.delete(CLAIM_COOKIE);
+        }
+      } catch (err) {
+        logger.warn({ err }, "guest merge failed; staying in the guest session");
+        return "/dashboard?guest=keep-failed";
+      }
       return true;
     },
 
@@ -84,22 +100,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const u = await prisma.user.findUnique({ where: { discordId: token.discordId as string } });
         if (u) {
           token.id = u.id;
-        }
-      }
-
-      // Entrada con Discord desde una sesión de invitado: se pasan sus
-      // mapas a la cuenta real (cookie firmada puesta por /api/guest/claim).
-      if (trigger === "signIn" && account?.provider === "discord" && typeof token.id === "string") {
-        try {
-          const jar = await cookies();
-          const guestId = verifyClaim(jar.get(CLAIM_COOKIE)?.value);
-          if (guestId) {
-            const moved = await mergeGuestInto(guestId, token.id);
-            logger.info({ moved }, "guest merged into discord account");
-          }
-          jar.delete(CLAIM_COOKIE);
-        } catch (err) {
-          logger.warn({ err }, "guest merge failed; discord sign-in continues");
         }
       }
 
