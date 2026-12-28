@@ -3,12 +3,12 @@ import { useParams } from "next/navigation";
 import useSWR, { mutate as globalMutate } from "swr";
 import toast from "react-hot-toast";
 import { useState } from "react";
-import { useMe } from "@/hooks/useMe";
+import { useClan } from "@/hooks/useClan";
 import { canDelete } from "@/lib/role-ui";
 import { PageHeader } from "@/components/layout/PageHeader";
-import type { AppRole } from "@/generated/prisma/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiErrorText } from "@/lib/api-error-text";
+import { QUICK_TIME_MINUTES } from "@/lib/time";
 
 type ZoneInfo = {
   id: number;
@@ -38,7 +38,6 @@ type TrashEvent = {
   hops: TrashHop[];
 };
 type TrashResponse = { events: TrashEvent[]; now: string };
-type MemberRow = { userId: string; appRole: AppRole | null };
 
 function formatRemaining(ms: number, t: (key: string, vars?: Record<string, string | number>) => string): string {
   if (ms <= 0) return t("trash.expiresNow");
@@ -62,31 +61,36 @@ function colorForRemaining(ms: number): string {
 export default function TrashPage() {
   const { clanId } = useParams() as { clanId: string };
   const { t, lang } = useLanguage();
-  const { me } = useMe();
-  const { data: members = [] } = useSWR<MemberRow[]>(`/api/clans/${clanId}/members`);
-  const myRole = members.find((m) => m.userId === me?.id)?.appRole ?? null;
-  const canRestore = canDelete(myRole); // mismo umbral que borrar
+  const { clan } = useClan(clanId);
+  const canRestore = canDelete(clan?.myRole ?? null); // mismo umbral que borrar
 
   const { data, error, isLoading } = useSWR<TrashResponse>(
     clanId ? `/api/clans/${clanId}/trash` : null,
     { refreshInterval: 30_000 }, // refresca el countdown cada 30s
   );
   const [restoringKey, setRestoringKey] = useState<string | null>(null);
+  // Borrado cuyos portales han caducado todos: antes de recuperarlo se pregunta cuánto les queda.
+  const [askTimeKey, setAskTimeKey] = useState<string | null>(null);
 
-  async function restore(ev: TrashEvent) {
+  async function restore(ev: TrashEvent, extendMinutes?: number) {
     const key = `${ev.routeId}:${ev.deletedAt}`;
     setRestoringKey(key);
     try {
       const res = await fetch(`/api/clans/${clanId}/routes/${ev.routeId}/restore`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hopIds: ev.hops.map((h) => h.id) }),
+        body: JSON.stringify({ hopIds: ev.hops.map((h) => h.id), extendMinutes }),
       });
       const body = await res.json().catch(() => ({}));
+      if (res.status === 409 && body?.error?.reason === "ROUTE_EXPIRED") {
+        setAskTimeKey(key);
+        return;
+      }
       if (!res.ok) {
         toast.error(apiErrorText(body, t, lang, "trash.restoreError"));
         return;
       }
+      setAskTimeKey(null);
       toast.success(
         body?.reactivated
           ? t("trash.restoredActive")
@@ -186,6 +190,25 @@ export default function TrashPage() {
                     )}
                   </div>
                 </div>
+                {askTimeKey === key && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3" role="group" aria-label={t("trash.expiredAskTime")}>
+                    <p className="w-full text-sm text-amber-200">{t("trash.expiredAskTime")}</p>
+                    {QUICK_TIME_MINUTES.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => restore(ev, m)}
+                        disabled={restoringKey === key}
+                        className="rounded border border-emerald-700 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/40 disabled:opacity-50"
+                      >
+                        {m < 60 ? `${m}m` : `${m / 60}h`}
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => setAskTimeKey(null)} className="rounded px-3 py-1.5 text-xs text-slate-400 hover:text-white">
+                      {t("common.cancel")}
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}

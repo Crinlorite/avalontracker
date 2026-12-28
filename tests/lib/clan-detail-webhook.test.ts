@@ -40,6 +40,7 @@ describe("GET /api/clans/{clanId}", () => {
       const j = JSON.parse(text);
       expect(j.name).toBe("Clan");
       expect(j._count.members).toBe(2);
+      expect(j.myRole).toBe(r);
       expect(j.discordWebhookUrl ?? null).toBeNull();
     }
   });

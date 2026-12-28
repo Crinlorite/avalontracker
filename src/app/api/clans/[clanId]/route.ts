@@ -46,7 +46,8 @@ export async function GET(_req: Request, { params }: RouteParams) {
   // La URL del webhook de Discord es un secreto (con ella se publica como el
   // clan y se puede borrar el webhook): solo la ve ADMIN, que es quien la
   // edita en Ajustes. Al resto se le devuelve null.
-  return NextResponse.json(role === "ADMIN" ? clan : { ...clan, discordWebhookUrl: null });
+  // `myRole` es el de quien pregunta: la lista de miembros se corta en 500.
+  return NextResponse.json({ ...clan, discordWebhookUrl: role === "ADMIN" ? clan.discordWebhookUrl : null, myRole: role });
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {

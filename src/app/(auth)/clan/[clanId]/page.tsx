@@ -1,11 +1,10 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
-import useSWR, { mutate as globalMutate } from "swr";
+import { mutate as globalMutate } from "swr";
 import toast from "react-hot-toast";
 import { useClanRoutes } from "@/hooks/useClanRoutes";
 import { useClan } from "@/hooks/useClan";
-import { useMe } from "@/hooks/useMe";
 import { ClanGraph } from "@/components/graph/ClanGraph";
 import { ZoneSidePanel } from "@/components/graph/ZoneSidePanel";
 import { ContextMenu, type ContextMenuOption } from "@/components/graph/ContextMenu";
@@ -20,6 +19,7 @@ import { AnchorStatusCard } from "@/components/clan/AnchorStatusCard";
 import type { AppRole } from "@/generated/prisma/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
+import { QUICK_TIME_MINUTES } from "@/lib/time";
 
 // Discriminated union: el menú contextual cambia opciones según
 // dónde fue el click derecho (zona / edge / timer).
@@ -27,11 +27,6 @@ type ContextMenuState =
   | { kind: "node"; x: number; y: number; zoneName: string }
   | { kind: "edge"; x: number; y: number; hop: HopView; routeId: string }
   | { kind: "timer"; x: number; y: number; hop: HopView; routeId: string };
-
-// Cuotas de tiempo rápido para los menús contextuales (más cortos
-// que los del modal — aquí queremos un par de clicks rápidos sin
-// pensar). Coherentes entre edge y timer.
-const QUICK_TIME_MINUTES = [30, 60, 120, 240] as const;
 
 type ContextMenuActions = {
   startNewRoute: (zoneName: string) => void;
@@ -167,16 +162,12 @@ function buildContextMenuOptions({
   return [];
 }
 
-type MemberRow = { userId: string; appRole: AppRole | null };
-
 export default function ClanGraphPage() {
   const { clanId } = useParams() as { clanId: string };
   const { t, lang } = useLanguage();
   const { clan } = useClan(clanId);
   const { routes, isLoading } = useClanRoutes(clanId);
-  const { me } = useMe();
-  const { data: members = [] } = useSWR<MemberRow[]>(`/api/clans/${clanId}/members`);
-  const myRole: AppRole | null = members.find((m) => m.userId === me?.id)?.appRole ?? null;
+  const myRole = clan?.myRole ?? null;
 
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -187,17 +178,14 @@ export default function ClanGraphPage() {
   // mostrar opciones distintas. Null = cerrado.
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
-  // Helper: añade N minutos al expiresAt del hop. Si está caducado lo
-  // arranca desde "ahora", si no desde el expiresAt actual.
+  // Helper: añade N minutos al hop. La suma la hace el servidor sobre el
+  // tiempo que tenga en ese momento (o desde "ahora" si ha caducado).
   async function addTimeToHop(routeId: string, hop: HopView, minutes: number) {
-    const currentMs = new Date(hop.expiresAt).getTime();
-    const baseMs = Math.max(currentMs, Date.now());
-    const newExpiresAt = new Date(baseMs + minutes * 60_000).toISOString();
     try {
       const res = await fetch(`/api/clans/${clanId}/routes/${routeId}/hops/${hop.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expiresAt: newExpiresAt }),
+        body: JSON.stringify({ addMinutes: minutes }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));

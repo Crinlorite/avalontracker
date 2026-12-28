@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import useSWR from "swr";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { useClan, type ClanAnchorZone } from "@/hooks/useClan";
@@ -13,10 +12,8 @@ import { ZoneAutocomplete } from "@/components/zones/ZoneAutocomplete";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { canAdmin, roleLabel } from "@/lib/role-ui";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { AppRole } from "@/generated/prisma/client";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
-
-type MemberRow = { userId: string; appRole: AppRole | null };
+import { webhookChange } from "@/lib/webhook-url";
 
 export default function SettingsPage() {
   const { clanId } = useParams() as { clanId: string };
@@ -24,17 +21,15 @@ export default function SettingsPage() {
   const router = useRouter();
   const { clan, mutate } = useClan(clanId);
   const { me } = useMe();
-  const { data: members = [], isLoading: membersLoading } = useSWR<MemberRow[]>(
-    clanId ? `/api/clans/${clanId}/members` : null
-  );
   const [name, setName] = useState("");
-  const [webhook, setWebhook] = useState("");
+  const [webhook, setWebhook] = useState<string | null>(null);
   const [anchorSearch, setAnchorSearch] = useState("");
   const [saving, setSaving] = useState(false);
 
-  if (!clan || !me || membersLoading) return <div className="text-slate-400">{t("common.loading")}</div>;
+  if (!clan || !me) return <div className="text-slate-400">{t("common.loading")}</div>;
 
-  const myRole = members.find((m) => m.userId === me.id)?.appRole ?? null;
+  const myRole = clan.myRole;
+  const newWebhook = webhookChange(webhook, clan.discordWebhookUrl);
   const allowed = canAdmin(myRole);
 
   if (!allowed) {
@@ -130,7 +125,7 @@ export default function SettingsPage() {
             className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white"
           />
           <div className="flex gap-2">
-            <button disabled={saving} onClick={() => save({ discordWebhookUrl: webhook || null })} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white">{t("common.save")}</button>
+            <button disabled={saving || newWebhook === undefined} onClick={() => save({ discordWebhookUrl: newWebhook })} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">{t("common.save")}</button>
             <button disabled={!clan.discordWebhookUrl} onClick={testWebhook} className="rounded border border-slate-700 px-3 py-2 text-sm text-slate-200 disabled:opacity-50">{t("settings.test")}</button>
           </div>
         </div>

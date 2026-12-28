@@ -26,3 +26,11 @@ export function isDiscordWebhookUrl(raw: string): boolean {
   if (!url.pathname.startsWith("/api/webhooks/")) return false;
   return true;
 }
+
+// Qué hay que guardar tras tocar (o no) el campo del webhook en Ajustes: `typed` es null
+// mientras no se escribe. undefined = sin cambios; null = quitarlo.
+export function webhookChange(typed: string | null, current: string | null): string | null | undefined {
+  if (typed === null) return undefined;
+  const next = typed.trim() || null;
+  return next === (current || null) ? undefined : next;
+}

@@ -1,4 +1,5 @@
 import useSWR from "swr";
+import type { AppRole } from "@/generated/prisma/client";
 
 export type ClanAnchorZone = {
   id: number;
@@ -26,6 +27,7 @@ export type ClanDetail = {
   anchorNotes: string | null;
   anchorNotesAt: string | null;
   botInstalled: boolean;
+  myRole: AppRole | null;
   _count?: { members: number; routes: number };
 };
 

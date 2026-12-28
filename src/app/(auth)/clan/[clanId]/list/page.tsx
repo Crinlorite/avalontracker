@@ -1,29 +1,22 @@
 "use client";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import useSWR from "swr";
 import { useClanRoutes } from "@/hooks/useClanRoutes";
 import { useClan } from "@/hooks/useClan";
-import { useMe } from "@/hooks/useMe";
 import { RouteListTable } from "@/components/routes/RouteListTable";
 import { CreateRouteModal } from "@/components/routes/CreateRouteModal";
 import { MergeRoutesPicker } from "@/components/routes/MergeRoutesPicker";
 import { ViewToggle } from "@/components/clan/ViewToggle";
 import { HamburgerButton } from "@/components/layout/SidebarToggleContext";
 import { canCreate, canDelete } from "@/lib/role-ui";
-import type { AppRole } from "@/generated/prisma/client";
 import { useLanguage } from "@/contexts/LanguageContext";
-
-type MemberRow = { userId: string; appRole: AppRole | null };
 
 export default function ClanListPage() {
   const { clanId } = useParams() as { clanId: string };
   const { t } = useLanguage();
   const { clan } = useClan(clanId);
   const { routes, isLoading } = useClanRoutes(clanId);
-  const { data: members = [] } = useSWR<MemberRow[]>(`/api/clans/${clanId}/members`);
-  const { me } = useMe();
-  const myRole: AppRole | null = members.find((m) => m.userId === me?.id)?.appRole ?? null;
+  const myRole = clan?.myRole ?? null;
 
   const [showCreate, setShowCreate] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
