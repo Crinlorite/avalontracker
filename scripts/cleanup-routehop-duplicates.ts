@@ -8,12 +8,11 @@
 // en cada deploy (muy barato: el GROUP BY tarda <100ms en tablas
 // pequeñas y la query DELETE solo toca rows duplicadas).
 //
-// Política de keep: el de id más bajo (= el más antiguo). Asume que el
-// primero en insertarse ganó el race. Si el más antiguo fuera un
-// tombstone soft-deleted y el más nuevo el activo, esta política
-// borraría el activo — pero esto es un caso patológico (¿cómo
-// reapareció el mismo edge en el mismo route?) y la pérdida es
-// recuperable manualmente vía la papelera del clan.
+// Política de keep: el que está vivo antes que uno de la papelera y, entre
+// iguales, el modificado más tarde (a igualdad, el de id más alto).
+//
+// En una instalación nueva todavía no hay tablas (las crea el `db push` que
+// va después): no hay nada que limpiar.
 
 // Path relativo (no alias `@/`) — tsx en standalone no resuelve los
 // `paths` de tsconfig.json fuera del contexto de Next.js.
@@ -28,6 +27,13 @@ async function main() {
   }
   const adapter = new PrismaPg({ connectionString: databaseUrl });
   const prisma = new PrismaClient({ adapter });
+
+  const [{ exists }] = await prisma.$queryRaw<Array<{ exists: boolean }>>`SELECT to_regclass('"RouteHop"') IS NOT NULL AS exists`;
+  if (!exists) {
+    console.log("[cleanup-routehop-duplicates] base sin tablas todavía, nada que limpiar");
+    await prisma.$disconnect();
+    return;
+  }
 
   // Cuenta primero para log informativo. El COUNT es barato y nos da
   // una métrica visible para detectar si algo está creando duplicados
@@ -48,11 +54,14 @@ async function main() {
 
   console.log(`[cleanup-routehop-duplicates] ${dupCount} edges con duplicados, limpiando…`);
   const deleted = await prisma.$executeRaw`
-    DELETE FROM "RouteHop" a USING "RouteHop" b
-    WHERE a.id > b.id
-      AND a."routeId" = b."routeId"
-      AND a."fromZoneId" = b."fromZoneId"
-      AND a."toZoneId" = b."toZoneId"
+    DELETE FROM "RouteHop" WHERE id IN (
+      SELECT id FROM (
+        SELECT id, row_number() OVER (
+          PARTITION BY "routeId", "fromZoneId", "toZoneId"
+          ORDER BY ("deletedAt" IS NULL) DESC, "updatedAt" DESC, id DESC
+        ) AS n FROM "RouteHop"
+      ) ranked WHERE n > 1
+    )
   `;
   console.log(`[cleanup-routehop-duplicates] ${deleted} filas duplicadas borradas`);
 
