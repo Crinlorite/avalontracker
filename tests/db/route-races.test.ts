@@ -136,6 +136,21 @@ describe("tiempo de un portal", () => {
     }
   });
 
+  it("dar tiempo a un portal marcado como caducado lo deja abierto; el resto de estados no cambia", async () => {
+    const { PATCH } = await hopApi();
+    const { clan, route } = await mapWithOwner(); const r = await route([0, 1, 2], inH(-1)); const [a, b] = r.hops;
+    const patch = async (id: number, body: object) => { expect((await PATCH(json("PATCH", body), hopCtx(clan.id, r.id, id))).status).toBe(200); return (await prisma.routeHop.findUniqueOrThrow({ where: { id } })).status; };
+    for (const more of [{ addMinutes: 30 }, { expiresAt: inH(2).toISOString() }]) {
+      await prisma.routeHop.update({ where: { id: a.id }, data: { status: "EXPIRED", expiresAt: inH(-1) } });
+      expect(await patch(a.id, more)).toBe("ACTIVE");
+    }
+    await prisma.routeHop.update({ where: { id: a.id }, data: { status: "EXPIRED", expiresAt: inH(-1) } });
+    expect(await patch(a.id, { statusNote: "cerrado" })).toBe("EXPIRED");
+    expect(await patch(a.id, { expiresAt: inH(-0.5).toISOString() })).toBe("EXPIRED");
+    await prisma.routeHop.update({ where: { id: b.id }, data: { status: "COLLAPSED" } });
+    expect(await patch(b.id, { addMinutes: 30 })).toBe("COLLAPSED");
+  });
+
   it("ampliar el último portal mientras el listado caduca la ruta: la ruta se queda", async () => {
     const { GET } = await routes(); const { PATCH } = await hopApi();
     const { clan, route } = await mapWithOwner();

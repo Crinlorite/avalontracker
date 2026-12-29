@@ -49,13 +49,15 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       const now = Date.now();
       const expiresAt = addMinutes !== undefined ? new Date(Math.max(hop.expiresAt.getTime(), now) + addMinutes * 60_000)
         : parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : undefined;
+      // Con tiempo por delante, un portal caducado vuelve a estar abierto (como al restaurar).
+      const reopened = status === undefined && hop.status === "EXPIRED" && !!expiresAt && expiresAt.getTime() > now;
       // El estado y su nota son de quien los tocó por última vez, aunque solo cambie el texto.
       const marked = status !== undefined || (statusNote !== undefined && statusNote !== hop.statusNote);
       const updated = await tx.routeHop.update({
         where: { id: hopIdInt },
         data: {
           expiresAt,
-          status,
+          status: reopened ? "ACTIVE" : status,
           statusNote,
           statusSetById: marked ? userId : undefined,
           statusSetAt: marked ? new Date(now) : undefined,
