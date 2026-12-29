@@ -212,6 +212,16 @@ describe("filas que el servidor ya no tiene", () => {
   });
 });
 
+describe("saltos nuevos que llegan antes que su ruta", () => {
+  it("esperan a la ruta: suben los dos en la siguiente", async () => {
+    const { phone } = await setup(); const id = crypto.randomUUID();
+    const hop = { routeId: id, fromZone: A, toZone: B, order: 0, portalSize: 7, expiresAt: inH(2) };
+    const first = await phone.push({ hops: [hop] });
+    expect(first.rejected).toEqual([{ key: { kind: "hop", routeId: id, fromZone: A, toZone: B }, reason: "stale" }]);
+    expect((await phone.push({ routes: [{ id, notes: "x" }], hops: [hop] })).applied).toHaveLength(2);
+  });
+});
+
 describe("subir sin permiso de edición", () => {
   it("VIEWER: 200, nada cambia y recibe las filas del servidor; la ruta se queda como estaba", async () => {
     const { ana, map } = await setup(); const r = await route(prisma, map.id, ana.id, { notes: "original" });
@@ -221,11 +231,20 @@ describe("subir sin permiso de edición", () => {
       hops: [edit(p.hops[0]), { routeId: r.id, fromZone: C, toZone: A, order: 2, portalSize: 7, expiresAt: inH(2) }],
     });
     expect(res.applied).toHaveLength(0);
-    expect(res.rejected.map((x: { reason: string }) => x.reason)).toEqual(["stale", "not_in_map", "stale", "stale"]);
+    expect(res.rejected.map((x: { reason: string }) => x.reason)).toEqual(["stale", "stale", "stale", "stale"]);
+    expect(res.rejected[1].server).toBeUndefined(); // su ruta nueva no se da por perdida: sigue pendiente en el móvil
     expect(res.rejected[0].server).toMatchObject({ notes: "original", deletedAt: null });
     expect(res.rejected[2].server).toMatchObject({ expiresAt: p.hops[0].expiresAt, deletedAt: null });
     expect(res.rejected[3].server.deletedAt).toEqual(expect.any(String));
     expect(await prisma.route.count({ where: { clanId: map.id } })).toBe(1); expect(await prisma.routeHop.count({ where: { routeId: r.id } })).toBe(2);
+  });
+
+  it("VIEWER: una ruta nueva con sus saltos no recibe not_in_map, que la quitaría del móvil", async () => {
+    const { map } = await setup(); const { phone } = await member(map.id, "VIEWER"); const id = crypto.randomUUID();
+    const res = await phone.push({ routes: [{ id, notes: "apuntada sin conexión" }], hops: [{ routeId: id, fromZone: A, toZone: B, order: 0, portalSize: 7, expiresAt: inH(2) }] });
+    expect(res.applied).toHaveLength(0);
+    expect(res.rejected.map((x: { key: { kind: string }; reason: string; server?: unknown }) => [x.key.kind, x.reason, x.server])).toEqual([["route", "stale", undefined], ["hop", "stale", undefined]]);
+    expect(await prisma.route.count({ where: { id } })).toBe(0);
   });
 
   it("CONTRIBUTOR: lo mismo que en la web, crea y edita pero no borra ni restaura", async () => {

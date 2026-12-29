@@ -155,8 +155,11 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       // Una ruta borrada con su cuenta (papelera + fantasma) no vuelve: como si no fuera de este mapa.
       if (existing && (existing.clanId !== clanId || isErasedRoute(existing))) { return { rejected: { key, reason: "not_in_map" } }; }
       if (!existing) {
+        // Un alta sin permiso para crear se queda pendiente en el móvil (`stale` sin fila):
+        // con `not_in_map` la quitaría, y no está en ningún otro sitio.
+        if (!r.baseUpdatedAt && !canWrite) { return { rejected: { key, reason: "stale" } }; }
         // Con base conocida es la edición de una fila que ya se borró, no un alta.
-        if (r.baseUpdatedAt || !canWrite || (r.deletedAt && !canDelete)) { return { rejected: { key, reason: "not_in_map" } }; }
+        if (r.baseUpdatedAt || (r.deletedAt && !canDelete)) { return { rejected: { key, reason: "not_in_map" } }; }
         const created = await tx.route.create({
           data: { id: r.id, clanId, createdById: userId, notes: r.notes ?? null, status: r.status ?? "ACTIVE", deletedAt: r.deletedAt ? new Date(r.deletedAt) : null },
         });
@@ -212,6 +215,9 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
     const key: ChangeKey = { kind: "hop", routeId: h.routeId, fromZone: h.fromZone, toZone: h.toZone };
     settle(await withMapLock(clanId, async (tx): Promise<Outcome> => {
       const route = await tx.route.findUnique({ where: { id: h.routeId }, select: { clanId: true, deletedAt: true, createdBy: { select: { discordId: true } } } });
+      // Un salto nuevo de una ruta que aún no ha llegado (va en la subida siguiente, o quien la
+      // hizo ya no puede crear) espera con ella en el móvil.
+      if (!route && !h.baseUpdatedAt) { return { rejected: { key, reason: "stale" } }; }
       if (!route || route.clanId !== clanId || isErasedRoute(route)) { return { rejected: { key, reason: "not_in_map" } }; }
       const natural = { routeId: h.routeId, fromZoneId: zoneId.get(h.fromZone)!, toZoneId: zoneId.get(h.toZone)! };
       const existing = await tx.routeHop.findUnique({
@@ -234,7 +240,8 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && flips(h.deletedAt, existing.deletedAt)) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
         return { rejected: { key, reason: "stale", server: hopRow(existing) } };
       }
-      const statusChanged = h.status !== undefined && h.status !== existing.status;
+      // El estado y su nota son de quien los tocó por última vez, aunque solo cambie el texto.
+      const statusChanged = (h.status !== undefined && h.status !== existing.status) || data.statusNote !== existing.statusNote;
       const [updatedHop] = await tx.routeHop.updateManyAndReturn({
         where: { id: existing.id, updatedAt: existing.updatedAt },
         data: { ...data, ...(canDelete ? {} : { deletedAt: existing.deletedAt }), statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },

@@ -49,14 +49,16 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       const now = Date.now();
       const expiresAt = addMinutes !== undefined ? new Date(Math.max(hop.expiresAt.getTime(), now) + addMinutes * 60_000)
         : parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : undefined;
+      // El estado y su nota son de quien los tocó por última vez, aunque solo cambie el texto.
+      const marked = status !== undefined || (statusNote !== undefined && statusNote !== hop.statusNote);
       const updated = await tx.routeHop.update({
         where: { id: hopIdInt },
         data: {
           expiresAt,
           status,
           statusNote,
-          statusSetById: status !== undefined ? userId : undefined,
-          statusSetAt: status !== undefined ? new Date(now) : undefined,
+          statusSetById: marked ? userId : undefined,
+          statusSetAt: marked ? new Date(now) : undefined,
         },
       });
       await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });

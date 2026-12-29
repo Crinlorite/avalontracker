@@ -22,6 +22,22 @@ async function erase(userId: string) {
 const ghost = () => prisma.user.findUniqueOrThrow({ where: { discordId: ghostMod.DELETED_USER_DISCORD_ID } });
 const routeOf = (id: string) => prisma.route.findUniqueOrThrow({ where: { id }, include: { hops: { orderBy: { order: "asc" } } } });
 
+describe("la nota de un portal es de quien la escribió la última vez", () => {
+  it("Ana lo marca y Bea cambia solo el texto (app y web): al borrar a Ana la nota de Bea se queda", async () => {
+    const { applyChanges } = await import("@/lib/sync");
+    const s = await scenario(prisma);
+    const zone = (id: number) => prisma.zone.findUniqueOrThrow({ where: { id } });
+    const h = s.bNoted.hops[0]; // «colapsado», marcado por Ana
+    const res = await applyChanges(s.guild.id, s.bea.id, { routes: [], hops: [{
+      routeId: s.bNoted.id, fromZone: (await zone(h.fromZoneId)).name, toZone: (await zone(h.toZoneId)).name, order: h.order, portalSize: 7,
+      expiresAt: h.expiresAt.toISOString(), status: "COLLAPSED", statusNote: "nota nueva de Bea", baseUpdatedAt: h.updatedAt.toISOString(),
+    }] }, "EDITOR");
+    expect(res.applied).toHaveLength(1);
+    await erase(s.ana.id);
+    expect((await routeOf(s.bNoted.id)).hops[0]).toMatchObject({ statusNote: "nota nueva de Bea", status: "COLLAPSED", statusSetById: s.bea.id });
+  });
+});
+
 describe("deleteAccount", () => {
   it("borra la cuenta, sus dispositivos, sus membresías y sus mapas personales enteros (también lo que otros añadieron)", async () => {
     const s = await scenario(prisma);
