@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@/generated/prisma/client";
+import type { AppRole, Prisma } from "@/generated/prisma/client";
+import { ROLE_HIERARCHY, invalidateRoleCache } from "@/lib/permissions";
 import { signBody, verifySignature } from "@/lib/hmac";
 import { logger } from "@/lib/logger";
 import { deleteAccount, restampAfterCommit } from "@/lib/account-deletion/delete-account";
@@ -76,7 +77,7 @@ class MergeBlockedByDeletion extends Error {}
 // pueden acabar en otra cuenta (devuelve 0 y no mueve nada).
 export async function mergeGuestInto(guestId: string, userId: string): Promise<number> {
   if (guestId === userId) return 0;
-  return prisma.$transaction(async (tx) => {
+  const moved = await prisma.$transaction(async (tx) => {
     await lockUser(tx, guestId);
     const guest = await tx.user.findUnique({ where: { id: guestId }, select: { isGuest: true } });
     const target = await tx.user.findUnique({ where: { id: userId }, select: { isGuest: true } });
@@ -84,12 +85,14 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
 
     const maps = await tx.clan.updateMany({ where: { createdById: guestId }, data: { createdById: userId } });
 
-    // Membresías: si la cuenta real ya estaba en ese clan, se queda la suya.
+    // Membresías: si la cuenta real ya estaba en ese mapa, se queda la de más permiso. En
+    // los mapas del invitado es siempre la suya, la de dueño, que no depende de un enlace.
+    const rank = (m: { appRole: AppRole | null }) => (m.appRole ? ROLE_HIERARCHY[m.appRole] : 0);
     const memberships = await tx.clanMember.findMany({ where: { userId: guestId } });
     for (const m of memberships) {
       const exists = await tx.clanMember.findUnique({ where: { userId_clanId: { userId, clanId: m.clanId } } });
-      if (exists) await tx.clanMember.delete({ where: { id: m.id } });
-      else await tx.clanMember.update({ where: { id: m.id }, data: { userId } });
+      if (exists) await tx.clanMember.delete({ where: { id: rank(m) > rank(exists) ? exists.id : m.id } });
+      if (!exists || rank(m) > rank(exists)) await tx.clanMember.update({ where: { id: m.id }, data: { userId } });
     }
 
     await tx.route.updateMany({ where: { createdById: guestId }, data: { createdById: userId } });
@@ -105,6 +108,8 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
     if (err instanceof MergeBlockedByDeletion) return 0;
     throw err;
   });
+  invalidateRoleCache(userId);
+  return moved;
 }
 
 // Borra invitados sin actividad. Actividad = lastSeenAt, que se refresca al usar

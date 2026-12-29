@@ -124,6 +124,25 @@ describe("fusión de invitado en cuenta real", () => {
     perms.invalidateRoleCache(real.id);
     expect((await perms.getUserRoleInClan(real.id, m.id)).appRole).toBe("ADMIN");
   });
+  it("el dueño sigue siéndolo aunque su cuenta ya hubiera entrado por un enlace de ver, y no lo pierde al revocarlo", async () => {
+    const shares = await import("@/lib/map-shares");
+    const g = await guest.createGuestUser(); const m = await personalMap(g.id); const real = await discordUser();
+    const link = await shares.createShare(m.id, "VIEWER", g.id);
+    expect((await shares.joinByShare(link.token, real.id))?.role).toBe("VIEWER");
+    await guest.mergeGuestInto(g.id, real.id);
+    expect((await perms.getUserRoleInClan(real.id, m.id)).appRole).toBe("ADMIN"); // sin esperar a la caché
+    const mine = () => prisma.clanMember.findMany({ where: { clanId: m.id }, select: { userId: true, appRole: true, roleSource: true } });
+    expect(await mine()).toEqual([{ userId: real.id, appRole: "ADMIN", roleSource: "personal:owner" }]);
+    await shares.revokeShare(m.id, link.id);
+    expect(await mine()).toHaveLength(1);
+  });
+  it("en el mapa de otra persona se queda el mejor de los dos permisos", async () => {
+    const owner = await discordUser(); const m = await personalMap(owner.id); const g = await guest.createGuestUser(); const real = await discordUser();
+    await prisma.clanMember.create({ data: { userId: g.id, clanId: m.id, appRole: "EDITOR", roleSource: "share:a" } });
+    await prisma.clanMember.create({ data: { userId: real.id, clanId: m.id, appRole: "VIEWER", roleSource: "share:b" } });
+    await guest.mergeGuestInto(g.id, real.id);
+    expect(await prisma.clanMember.findMany({ where: { clanId: m.id, userId: real.id }, select: { appRole: true, roleSource: true } })).toEqual([{ appRole: "EDITOR", roleSource: "share:a" }]);
+  });
   it("NO absorbe a una cuenta real aunque se le pase su id (robo de mapas)", async () => {
     const victim = await discordUser();
     const vm = await personalMap(victim.id);
