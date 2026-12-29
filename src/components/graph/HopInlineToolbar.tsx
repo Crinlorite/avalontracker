@@ -43,10 +43,8 @@ export function HopInlineToolbar({
     } else toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "audit.deleteError"));
   }
 
-  function extend(minutes: number) {
-    const newExpire = new Date(new Date(hop.expiresAt).getTime() + minutes * 60_000).toISOString();
-    patch({ expiresAt: newExpire });
-  }
+  // La suma la hace el servidor sobre la hora vigente: la de esta pantalla puede ser de antes.
+  const extend = (minutes: number) => patch({ addMinutes: minutes });
 
   if (!canCreate(myRole)) return null;
 

@@ -71,6 +71,20 @@ describe("fusionar", () => {
     expect(alive[0].hops.map((h) => h.id).sort()).toEqual([ab.hops[0].id, bc.hops[0].id].sort());
   });
 
+  it("cada salto queda con su posición, también si antes se borró alguno (los avisos del móvil van por posición)", async () => {
+    const { POST } = await mergeApi(); const { DELETE } = await hopApi();
+    for (const position of ["append", "prepend"] as const) {
+      const { clan, route } = await mapWithOwner();
+      const target = position === "append" ? await route([0, 1, 2]) : await route([2, 3]);
+      const source = position === "append" ? await route([2, 3]) : await route([0, 1, 2]);
+      const long = position === "append" ? target : source;
+      expect((await DELETE(json("DELETE"), hopCtx(clan.id, long.id, long.hops[0].id))).status).toBe(204);
+      expect((await POST(json("POST", { sourceRouteId: source.id, position }), ctx(clan.id, target.id))).status).toBe(200);
+      const hops = await prisma.routeHop.findMany({ where: { routeId: target.id, deletedAt: null }, orderBy: { order: "asc" }, include: { toZone: true } });
+      expect(hops.map((h) => [h.order, h.toZone.name])).toEqual([[0, NAMES[2]], [1, NAMES[3]]]);
+    }
+  });
+
   it("un salto añadido a la ruta origen mientras se fusiona no se queda en la papelera", async () => {
     const { POST: merge } = await mergeApi();
     const { POST: append } = await import("@/app/api/clans/[clanId]/routes/[routeId]/hops/route");

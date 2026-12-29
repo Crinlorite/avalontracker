@@ -8,6 +8,13 @@ export function minutesLeft(expiresAt: Date | string): number {
   return (target.getTime() - Date.now()) / 60_000;
 }
 
+// El portal que antes se cierra de los que siguen abiertos. `status` puede seguir en ACTIVE con
+// la hora pasada: la ruta entera no caduca hasta que se cierran todos.
+export function nextToClose<H extends { status: string; expiresAt: string }>(hops: H[], now = Date.now()): H | undefined {
+  const closes = (h: H) => new Date(h.expiresAt).getTime();
+  return hops.filter((h) => h.status === "ACTIVE" && closes(h) > now).sort((a, b) => closes(a) - closes(b))[0];
+}
+
 export function colorForMinutes(m: number): string {
   if (m > 60) return "#22c55e";
   if (m > 30) return "#f97316";

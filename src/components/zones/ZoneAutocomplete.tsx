@@ -4,15 +4,14 @@ import { useZoneSearch, type ZoneSuggestion } from "@/hooks/useZoneSearch";
 import { ZoneBadges } from "./ZoneBadges";
 import { useLanguage } from "@/contexts/LanguageContext";
 
+// Lo escrito es siempre el valor, se elija o no una sugerencia: se guarda lo que se ve, y
+// si no es una zona el servidor lo dice.
 export function ZoneAutocomplete({
   value, onChange, placeholder, disabled,
 }: { value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
-  const [input, setInput] = useState(value);
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => setInput(value), [value]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -21,10 +20,9 @@ export function ZoneAutocomplete({
   }, []);
 
   const { t } = useLanguage();
-  const { suggestions } = useZoneSearch(input, open && input.length > 0);
+  const { suggestions } = useZoneSearch(value, open && value.length > 0);
 
   function select(s: ZoneSuggestion) {
-    setInput(s.name);
     onChange(s.name);
     setOpen(false);
   }
@@ -32,10 +30,10 @@ export function ZoneAutocomplete({
   return (
     <div ref={ref} className="relative">
       <input
-        value={input}
+        value={value}
         disabled={disabled}
         placeholder={placeholder ?? t("routeForm.zonePlaceholder")}
-        onChange={(e) => { setInput(e.target.value); setOpen(true); setHi(0); }}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setHi(0); }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
           if (!open) return;

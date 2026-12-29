@@ -1,7 +1,7 @@
 "use client";
 import { useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { secondsLeft, formatCountdown, colorForMinutes, minutesLeft } from "@/lib/time";
+import { secondsLeft, formatCountdown, colorForMinutes, minutesLeft, nextToClose } from "@/lib/time";
 import type { RouteView } from "@/hooks/useClanRoutes";
 import type { AppRole } from "@/generated/prisma/client";
 import { canCreate, canDelete } from "@/lib/role-ui";
@@ -195,7 +195,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
             </thead>
             <tbody className="divide-y divide-slate-800">
               {pathRoutes.map((r) => {
-                const nextExpiry = r.hops.filter((h) => h.status === "ACTIVE").sort((a, b) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime())[0];
+                const nextExpiry = nextToClose(r.hops);
                 const mins = nextExpiry ? minutesLeft(nextExpiry.expiresAt) : -1;
                 const canAppend = canEdit && r.hops.length < 12;
                 return (

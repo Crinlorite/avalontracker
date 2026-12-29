@@ -130,32 +130,12 @@ async function mergeRoutes(tx: Tx, clanId: string, userId: string, routeId: stri
   await tx.routeHop.deleteMany({
     where: { routeId: target.id, deletedAt: { not: null }, OR: source.hops.map((h) => ({ fromZoneId: h.fromZoneId, toZoneId: h.toZoneId })) },
   });
-  if (position === "append") {
-    const baseOrder = target.hops.length;
-    for (let idx = 0; idx < source.hops.length; idx++) {
-      const h = source.hops[idx];
-      await tx.routeHop.update({
-        where: { id: h.id },
-        data: { routeId: target.id, order: baseOrder + idx },
-      });
-    }
-  } else {
-    // prepend: primero desplazamos target.hops hacia abajo por sourceCount,
-    // luego insertamos source delante.
-    const sourceCount = source.hops.length;
-    for (const h of target.hops) {
-      await tx.routeHop.update({
-        where: { id: h.id },
-        data: { order: h.order + sourceCount },
-      });
-    }
-    for (let idx = 0; idx < source.hops.length; idx++) {
-      const h = source.hops[idx];
-      await tx.routeHop.update({
-        where: { id: h.id },
-        data: { routeId: target.id, order: idx },
-      });
-    }
+  // Se numeran todos seguidos: `order` puede tener huecos (saltos borrados) y no se puede
+  // repetir, porque la app distingue los avisos de cada portal por él.
+  const chain = position === "append" ? [...target.hops, ...source.hops] : [...source.hops, ...target.hops];
+  for (const [order, h] of chain.entries()) {
+    if (h.routeId === target.id && h.order === order) continue;
+    await tx.routeHop.update({ where: { id: h.id }, data: { routeId: target.id, order } });
   }
 
   // Los saltos se han movido con su id (la auditoría apunta a él); en la
