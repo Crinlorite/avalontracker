@@ -5,6 +5,9 @@ import { discordUser, snowflake } from "./deletion-fixtures";
 
 const session = { current: null as null | { user: { id: string } } };
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => session.current) }));
+// Lo que se deja para después de responder (`after`) se ejecuta aquí a mano.
+const background = vi.hoisted(() => { const jobs: (() => unknown)[] = []; return { jobs, run: async () => { for (const j of jobs.splice(0)) await j(); } }; });
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (job: () => unknown) => { background.jobs.push(job); } }));
 const nextAuth = vi.hoisted(() => ({ config: null as null | { callbacks: { jwt: (a: unknown) => Promise<unknown> } } }));
 vi.mock("next-auth", () => ({ default: (config: never) => { nextAuth.config = config; return {}; } }));
 process.env.AUTH_SECRET = "test-secret-for-discord-roles-0123456789a";
@@ -62,6 +65,32 @@ describe("rol en un clan de Discord", () => {
     const one = await import("@/app/api/clans/[clanId]/role-mappings/[id]/route");
     expect((await one.DELETE(new Request("http://t/x", { method: "DELETE" }), { params: Promise.resolve({ clanId: clan.id, id: String(mapping.id) }) })).status).toBe(204);
     await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
+  });
+
+  it("al cambiar los mapeos, los listados enseñan el rol nuevo sin esperar a que cada cual entre", async () => {
+    const { lead, x, clan, member, mapping } = await clanWithMember(); const other = snowflake();
+    const y = await discordUser(prisma, "y"); await prisma.clanMember.create({ data: { userId: y.id, clanId: clan.id } }); // entró antes de que su rol valiera
+    const guest = await discordUser(prisma, "z"); await prisma.clanMember.create({ data: { userId: guest.id, clanId: clan.id, appRole: "VIEWER", roleSource: "share:abc" } });
+    await prisma.clanMember.create({ data: { userId: lead.id, clanId: clan.id, appRole: "ADMIN", roleSource: "creator:permanent" } });
+    session.current = { user: { id: lead.id } };
+    const list = await import("@/app/api/clans/[clanId]/role-mappings/route"); const one = await import("@/app/api/clans/[clanId]/role-mappings/[id]/route");
+    const map = async (discordRoleId: string, appRole: string) => {
+      const res = await list.POST(new Request("http://t/x", { method: "POST", body: JSON.stringify({ discordRoleId, discordRoleName: "r", appRole }) }), { params: Promise.resolve({ clanId: clan.id }) });
+      expect(res.status).toBe(201); await background.run();
+    };
+    // Con el bot caído se rebaja igual: se conocen sus roles de Discord.
+    bot.reply = () => { throw new Error("caído"); };
+    await map(member, "VIEWER");
+    expect((await stored(x.id, clan.id)).appRole).toBe("VIEWER"); expect((await stored(y.id, clan.id)).appRole).toBeNull();
+    // Un mapeo nuevo da acceso a quien ya tenía ese rol.
+    bot.reply = roles(other);
+    await map(other, "EDITOR");
+    expect(await stored(y.id, clan.id)).toMatchObject({ appRole: "EDITOR", roleSource: `discord:${other}` });
+    expect((await stored(x.id, clan.id)).appRole).toBe("VIEWER");
+    // Quitar el mapeo quita el rol a los suyos y a nadie más.
+    expect((await one.DELETE(new Request("http://t/x", { method: "DELETE" }), { params: Promise.resolve({ clanId: clan.id, id: String(mapping.id) }) })).status).toBe(204);
+    expect(await stored(x.id, clan.id)).toMatchObject({ appRole: null, roleSource: null });
+    expect((await stored(y.id, clan.id)).appRole).toBe("EDITOR"); expect((await stored(guest.id, clan.id)).appRole).toBe("VIEWER"); expect((await stored(lead.id, clan.id)).appRole).toBe("ADMIN");
   });
 
   it("quien sale del servidor se queda sin rol; si el que falta es el bot, el rol se conserva", async () => {

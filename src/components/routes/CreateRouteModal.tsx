@@ -5,6 +5,7 @@ import { mutate } from "swr";
 import { ZoneAutocomplete } from "@/components/zones/ZoneAutocomplete";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
+import { removeHopAt } from "@/lib/hop-form";
 
 type HopInput = { fromZone: string; toZone: string; portalSize: 7 | 20; hours: number; minutes: number };
 
@@ -37,7 +38,7 @@ export function CreateRouteModal({
   }
 
   function addHop() { setHops((p) => [...p, newHop(p[p.length - 1].toZone)]); }
-  function removeHop(i: number) { setHops((p) => p.filter((_, idx) => idx !== i)); }
+  function removeHop(i: number) { setHops((p) => removeHopAt(p, i)); }
   function bumpTime(i: number, minutes: number) {
     setHops((p) => p.map((h, idx) => {
       if (idx !== i) return h;

@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { requireRole, PermissionError, permissionErrorMessage, invalidateRoleCache } from "@/lib/permissions";
+import { requireRole, PermissionError, permissionErrorMessage, applyRoleMappings, refreshMembersWithoutRole } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 
 const upsertSchema = z.object({
   discordRoleId: z.string().regex(/^\d{17,20}$/),
@@ -50,8 +51,9 @@ export async function POST(request: Request, { params }: RouteParams) {
 
   await logAudit(clanId, session.user.id, "ROLE_MAPPING_CHANGE", undefined, parsed.data as Record<string, unknown>);
 
-  const members = await prisma.clanMember.findMany({ where: { clanId }, select: { userId: true } });
-  for (const m of members) invalidateRoleCache(m.userId, clanId);
+  await applyRoleMappings(clanId);
+  // Quien aún no tenía rol puede tenerlo ahora; después de responder, que va persona a persona.
+  after(() => refreshMembersWithoutRole(clanId).catch((err) => logger.warn({ err }, "role refresh after mapping change failed")));
 
   return NextResponse.json(mapping, { status: 201 });
 }

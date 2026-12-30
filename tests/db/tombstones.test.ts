@@ -262,4 +262,45 @@ describe("subir sin permiso de edición", () => {
     expect((await phone.push({ hops: [edit(t)] })).applied).toHaveLength(0);
     expect((await prisma.routeHop.findUniqueOrThrow({ where: { id: h.id } })).deletedAt).toEqual(at);
   });
+
+  it("CONTRIBUTOR: volver a añadir un portal borrado lo deja abierto con los datos nuevos, como en la web", async () => {
+    const { ana, map } = await setup(); const r = await route(prisma, map.id, ana.id);
+    const { phone } = await member(map.id, "CONTRIBUTOR");
+    await prisma.routeHop.update({ where: { id: r.hops[1].id }, data: { deletedAt: new Date() } });
+    const t = (await phone.pull()).hops.find((x) => x.id === r.hops[1].id)!;
+    // La app no manda `deletedAt` cuando el portal está vivo.
+    const again = { ...edit(t), deletedAt: undefined, portalSize: 7, statusNote: "otra vez abierto" };
+    const res = await phone.push({ hops: [again] });
+    expect(res.applied[0].server).toMatchObject({ deletedAt: null, portalSize: 7, statusNote: "otra vez abierto", expiresAt: again.expiresAt });
+    expect(await liveEdges(map.id)).toEqual([`${A}>${B}`, `${B}>${C}`]);
+  });
+
+  it("CONTRIBUTOR: con una versión vieja, o con la ruta en la papelera, el portal sigue borrado y no cambia", async () => {
+    const { ana, map } = await setup(); const r = await route(prisma, map.id, ana.id);
+    const { phone } = await member(map.id, "CONTRIBUTOR"); const before = (await phone.pull()).hops.find((x) => x.id === r.hops[1].id)!;
+    await tick(); const at = new Date(); await prisma.routeHop.update({ where: { id: r.hops[1].id }, data: { deletedAt: at } });
+    expect((await phone.push({ hops: [{ ...edit(before), deletedAt: undefined, portalSize: 7 }] })).rejected[0].reason).toBe("stale");
+    await prisma.route.update({ where: { id: r.id }, data: { deletedAt: new Date() } });
+    const t = (await phone.pull()).hops.find((x) => x.id === r.hops[1].id)!;
+    await phone.push({ hops: [{ ...edit(t), deletedAt: undefined }] });
+    expect(await prisma.routeHop.findUniqueOrThrow({ where: { id: r.hops[1].id } })).toMatchObject({ deletedAt: at, portalSize: 20 });
+  });
+});
+
+describe("hasta 50 portales por ruta", () => {
+  it("la web no añade el 51, y un portal en la posición 50 o más se sigue pudiendo editar desde el móvil", async () => {
+    const { ana, map, phone } = await setup(); const r = await route(prisma, map.id, ana.id);
+    const names = Array.from({ length: 8 }, (_, i) => `Limite-${i}`);
+    const zs = await Promise.all(names.map((name) => prisma.zone.upsert({ where: { name }, create: { name, type: "AVALON", tier: 6 }, update: {} })));
+    const pairs = zs.flatMap((a) => zs.filter((b) => b.id !== a.id).map((b) => [a.id, b.id]));
+    // 47 más: 49 vivos, el último en la posición 60 (se han quitado y puesto portales).
+    await prisma.routeHop.createMany({ data: pairs.slice(0, 47).map(([fromZoneId, toZoneId], i) => ({ routeId: r.id, fromZoneId, toZoneId, order: i === 46 ? 60 : i + 2, portalSize: 7, expiresAt: new Date(inH(2)) })) });
+    const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/hops/route");
+    const add = (fromZone: string, toZone: string) => POST(web("POST", { fromZone, toZone, portalSize: 7, expiresAt: inH(2) }), ctx({ clanId: map.id, routeId: r.id }));
+    expect((await add(C, names[0])).status).toBe(201);
+    expect((await add(C, names[1])).status).toBe(400);
+    expect(await prisma.routeHop.count({ where: { routeId: r.id, deletedAt: null } })).toBe(50);
+    const last = (await phone.pull()).hops.find((h) => h.order === 61)!;
+    expect((await phone.push({ hops: [edit(last)] })).applied).toHaveLength(1);
+  });
 });

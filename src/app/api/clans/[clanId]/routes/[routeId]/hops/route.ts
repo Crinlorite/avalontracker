@@ -58,7 +58,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         include: { hops: { where: { deletedAt: null }, orderBy: { order: "desc" }, take: 1 } },
       });
       if (!route) return apiError("NOT_FOUND", 404, "Ruta no encontrada");
-      if (route.hops.length >= 50) return apiError("VALIDATION_ERROR", 400, "Una ruta no puede tener más de 50 hops");
+      if (await tx.routeHop.count({ where: { routeId, deletedAt: null } }) >= 50) return apiError("VALIDATION_ERROR", 400, "Una ruta no puede tener más de 50 hops");
 
       // Validar que fromZone es ya un nodo del grafo (fromZone o toZone en alguna
       // hop de esta ruta) — permite ramificar libremente desde cualquier zona

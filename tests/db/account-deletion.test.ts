@@ -38,6 +38,32 @@ describe("la nota de un portal es de quien la escribió la última vez", () => {
   });
 });
 
+describe("lo escrito desde el móvil en rutas de otros", () => {
+  it("la nota de la ruta y las de los portales, nuevos o no, se vacían; las que ya ha escrito otra persona se quedan", async () => {
+    const { applyChanges } = await import("@/lib/sync"); const { route } = await import("./deletion-fixtures");
+    const s = await scenario(prisma); const [a, b, c] = ["Casitos-Atinaum", "Hiles-Izizaum", "Coros-Atinaum"];
+    const mine = await route(prisma, s.guild.id, s.bea.id, { notes: "de Bea" }); const kept = await route(prisma, s.guild.id, s.bea.id);
+    const hop = (routeId: string, fromZone: string, toZone: string, x: object) => ({ routeId, fromZone, toZone, order: 0, portalSize: 7 as const, expiresAt: new Date(Date.now() + 3600e3).toISOString(), status: "ACTIVE" as const, ...x });
+    const push = async (userId: string, batch: { routes?: object[]; hops?: object[] }) =>
+      expect((await applyChanges(s.guild.id, userId, { routes: [], hops: [], ...batch } as never, "EDITOR")).rejected).toHaveLength(0);
+    await push(s.ana.id, {
+      routes: [{ id: mine.id, notes: "de Ana", baseUpdatedAt: mine.updatedAt.toISOString() }, { id: kept.id, notes: "también de Ana", baseUpdatedAt: kept.updatedAt.toISOString() }],
+      hops: [hop(mine.id, c, a, { statusNote: "portal nuevo de Ana" }), hop(mine.id, a, b, { statusNote: "visto por Ana", baseUpdatedAt: mine.hops[0].updatedAt.toISOString() })],
+    });
+    expect((await prisma.routeHop.findFirstOrThrow({ where: { routeId: mine.id, statusNote: "portal nuevo de Ana" } })).statusSetById).toBe(s.ana.id);
+    // Bea cambia solo el estado de un portal (la nota sigue siendo de Ana) y la nota de la otra ruta.
+    const ab = await prisma.routeHop.findUniqueOrThrow({ where: { id: mine.hops[0].id } }); const k = await prisma.route.findUniqueOrThrow({ where: { id: kept.id } });
+    await push(s.bea.id, {
+      routes: [{ id: kept.id, notes: "ahora de Bea", baseUpdatedAt: k.updatedAt.toISOString() }],
+      hops: [hop(mine.id, a, b, { status: "WATCHED", statusNote: "visto por Ana", baseUpdatedAt: ab.updatedAt.toISOString() })],
+    });
+    await erase(s.ana.id);
+    const after = await routeOf(mine.id);
+    expect(after.notes).toBeNull(); expect(after.hops).toHaveLength(3); expect(after.hops.map((h) => h.statusNote)).toEqual([null, null, null]);
+    expect((await routeOf(kept.id)).notes).toBe("ahora de Bea");
+  });
+});
+
 describe("deleteAccount", () => {
   it("borra la cuenta, sus dispositivos, sus membresías y sus mapas personales enteros (también lo que otros añadieron)", async () => {
     const s = await scenario(prisma);

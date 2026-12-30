@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { requireRole, PermissionError, permissionErrorMessage, invalidateRoleCache } from "@/lib/permissions";
+import { requireRole, PermissionError, permissionErrorMessage, applyRoleMappings } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
 
@@ -28,8 +28,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
 
   await logAudit(clanId, session.user.id, "ROLE_MAPPING_CHANGE", undefined, { deleted: mapping.discordRoleId });
 
-  const members = await prisma.clanMember.findMany({ where: { clanId }, select: { userId: true } });
-  for (const m of members) invalidateRoleCache(m.userId, clanId);
+  await applyRoleMappings(clanId);
 
   return new NextResponse(null, { status: 204 });
 }

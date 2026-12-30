@@ -28,7 +28,8 @@ export const hopChangeSchema = z.object({
   routeId: clientId,
   fromZone: z.string().min(1).max(100),
   toZone: z.string().min(1).max(100),
-  order: z.number().int().min(0).max(49),
+  // Posición para ordenar, no cuántos hay: al quitar y poner portales pasa de 49.
+  order: z.number().int().min(0).max(9999),
   // Espejo de datos: se aceptan los tamaños heredados (2, 40) para no perder filas.
   portalSize: z.union([z.literal(2), z.literal(7), z.literal(20), z.literal(40)]),
   expiresAt: isoDate,
@@ -122,12 +123,15 @@ const missingHop = (h: PushBatch["hops"][number]): HopRow => {
 };
 
 // `role` es el de quien sube, con el mismo reparto que la web: EDITOR lo puede todo,
-// CONTRIBUTOR crea y edita pero no borra ni restaura, y VIEWER nada. Lo que no puede
-// se rechaza fila a fila con lo que hay en el servidor.
+// CONTRIBUTOR crea y edita pero no borra ni restaura (sí vuelve a añadir un portal que se
+// borró), y VIEWER nada. Lo que no puede se rechaza fila a fila con lo que hay en el servidor.
 export async function applyChanges(clanId: string, userId: string, batch: PushBatch, role: AppRole): Promise<PushResult> {
   const canWrite = hasMinRole(role, "CONTRIBUTOR");
   const canDelete = hasMinRole(role, "EDITOR");
   const flips = (next: string | null | undefined, current: Date | null) => next !== undefined && !!next !== !!current;
+  // La nota de un portal, a nombre de quien la escribe aunque luego otra persona cambie el estado.
+  const logHopNote = (tx: Tx, hopId: number, status: string, statusNote: string) =>
+    logAudit(clanId, userId, "HOP_STATUS_CHANGED", String(hopId), { via: "sync", status, statusNote }, tx);
   const applied: PushResult["applied"] = [];
   const rejected: PushResult["rejected"] = [];
 
@@ -199,7 +203,9 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       } else if (nextDeleted === null && existing.deletedAt) {
         await tx.routeHop.updateMany({ where: { routeId: r.id, deletedAt: existing.deletedAt }, data: { deletedAt: null } });
       }
-      touchedRoutes.add(r.id);
+      // La nota queda apuntada a nombre de quien la escribe: al borrar su cuenta se busca por ahí.
+      if (r.notes && r.notes !== existing.notes) await logAudit(clanId, userId, "ROUTE_UPDATE", r.id, { via: "sync", notes: r.notes }, tx);
+      else touchedRoutes.add(r.id);
       return { applied: { key, server: routeRow(updated) } };
     };
     try {
@@ -233,23 +239,30 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       };
       if (!existing) {
         if (h.baseUpdatedAt || !canWrite || (h.deletedAt && !canDelete)) { return { rejected: { key, reason: "stale", server: missingHop(h) } }; }
-        const createdHop = await tx.routeHop.create({ data: { ...natural, ...data }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
+        const marked = data.status !== "ACTIVE" || !!data.statusNote;
+        const createdHop = await tx.routeHop.create({ data: { ...natural, ...data, ...(marked ? { statusSetById: userId, statusSetAt: new Date() } : {}) }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
+        if (data.statusNote) await logHopNote(tx, createdHop.id, data.status, data.statusNote);
         touchedRoutes.add(h.routeId);
         return { applied: { key, server: hopRow(createdHop) } };
       }
-      if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && flips(h.deletedAt, existing.deletedAt)) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
+      // Un portal borrado que llega vivo (sin `deletedAt`) es que lo han vuelto a añadir, y eso lo
+      // puede hacer quien añade portales, como en la web. Con `deletedAt: null` se restaura.
+      const readded = existing.deletedAt !== null && h.deletedAt === undefined && !route.deletedAt;
+      const trashOnly = flips(h.deletedAt, existing.deletedAt) || (existing.deletedAt !== null && !readded);
+      if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && trashOnly) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
         return { rejected: { key, reason: "stale", server: hopRow(existing) } };
       }
       // El estado y su nota son de quien los tocó por última vez, aunque solo cambie el texto.
       const statusChanged = (h.status !== undefined && h.status !== existing.status) || data.statusNote !== existing.statusNote;
       const [updatedHop] = await tx.routeHop.updateManyAndReturn({
         where: { id: existing.id, updatedAt: existing.updatedAt },
-        data: { ...data, ...(canDelete ? {} : { deletedAt: existing.deletedAt }), statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },
+        data: { ...data, statusSetById: statusChanged ? userId : undefined, statusSetAt: statusChanged ? new Date() : undefined },
       });
       if (!updatedHop) {
         const winner = await tx.routeHop.findUnique({ where: { routeId_fromZoneId_toZoneId: natural }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
         return { rejected: { key, reason: "stale", server: winner ? hopRow(winner) : missingHop(h) } };
       }
+      if (data.statusNote && data.statusNote !== existing.statusNote) await logHopNote(tx, existing.id, data.status, data.statusNote);
       touchedRoutes.add(h.routeId);
       return { applied: { key, server: hopRow({ ...updatedHop, fromZone: existing.fromZone, toZone: existing.toZone }) } };
     }));

@@ -87,6 +87,27 @@ export function invalidateClanRoleCache(clanId: string): void {
   }
 }
 
+// Tras cambiar los mapeos: los listados leen el rol guardado, así que se vuelve a calcular con
+// los roles de Discord que ya se conocen. Los accesos que no salen de un mapeo no se tocan.
+export async function applyRoleMappings(clanId: string): Promise<void> {
+  const mappings = await prisma.clanRoleMapping.findMany({ where: { clanId }, select: { discordRoleId: true, appRole: true } });
+  const members = await prisma.clanMember.findMany({
+    where: { clanId, appRole: { not: null }, roleSource: { startsWith: "discord:" } },
+    select: { id: true, appRole: true, roleSource: true },
+  });
+  for (const m of members) {
+    const next = discordMembership(false, discordRoleIdsOf(m.roleSource), mappings);
+    if (next.appRole !== m.appRole) await prisma.clanMember.updateMany({ where: { id: m.id, roleSource: m.roleSource }, data: next });
+  }
+  invalidateClanRoleCache(clanId);
+}
+
+// De quien no tiene rol no se guardan los de Discord: se preguntan al bot, uno a uno.
+export async function refreshMembersWithoutRole(clanId: string): Promise<void> {
+  const members = await prisma.clanMember.findMany({ where: { clanId, appRole: null, user: { isGuest: false } }, select: { userId: true }, take: 500 });
+  for (const m of members) if ((await getUserRoleInClan(m.userId, clanId)).stale) return; // sin bot no hay nada que preguntar
+}
+
 export async function getUserRoleInClan(
   userId: string,
   clanId: string
