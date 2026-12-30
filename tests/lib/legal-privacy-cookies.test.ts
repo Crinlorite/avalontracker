@@ -63,6 +63,7 @@ describe("política de cookies", () => {
 
     it(`${lang}: nombra todas las claves que la web guarda en localStorage`, () => {
       for (const k of keys) expect(c, k).toContain(k);
+      expect(c).toContain("terms-notice-"); expect(c).toMatch(lang === "es" ? /caduca a los 20\s+minutos/ : /expires after 20 minutes/);
       expect(c).not.toMatch(lang === "es" ? /única\s+preferencia/ : /single\s+preference/);
     });
 

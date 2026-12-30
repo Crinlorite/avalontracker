@@ -51,45 +51,51 @@ function Spanish() {
           portales, timers).
         </li>
         <li>
-          <strong>Log de auditoría</strong> de acciones administrativas en clanes donde eres ADMIN
-          (crear/borrar rutas, cambios de config, etc.).
+          <strong>Historial de acciones</strong> de cada mapa: quién creó, cambió, borró, restauró o
+          compartió algo y cuándo, también desde la app. Lo ven los administradores del mapa.
         </li>
       </ul>
       <p>
         <strong>Mapa sin cuenta (invitado)</strong>: si creas un mapa gratis sin entrar con Discord,
-        abrimos una cuenta de invitado anónima (sin nombre, email ni IP guardados) que solo se
-        identifica por la cookie de sesión de tu navegador. Guarda los mapas y rutas que crees en
+        abrimos una cuenta de invitado con un identificador propio, sin pedirte nombre ni correo. Se
+        reconoce por la cookie de sesión de tu navegador o, en la app, por la credencial del móvil. Guarda los mapas y rutas que crees en
         ella. Si luego entras con Discord, esos mapas pasan a tu cuenta y la de invitado se borra.
       </p>
       <p>
         <strong>App móvil (iOS / Android)</strong>: funciona sin cuenta y guarda tus rutas en el
         dispositivo. Si decides vincularla a tu cuenta (con el QR de la web, con Discord o como
-        invitado), la app envía a Avalon Tracker las rutas, puertas y notas del mapa que sincronizas,
-        y el nombre del dispositivo para que puedas reconocerlo y revocarlo desde tu perfil; a cambio
-        recibe un token de dispositivo que solo sirve para la API de la app. Puedes desvincular el
-        móvil cuando quieras (las rutas se quedan en él) y revocar cualquier dispositivo desde tu
-        perfil. Si configuras un webhook de Discord, las rutas que decidas enviar van a ese canal de
-        Discord; los enlaces y códigos QR para compartir llevan la ruta dentro del propio enlace. Las
-        fichas de zona piden los precios públicos de mercado (Albion Online Data Project) a
-        avalontracker.app sin enviar datos tuyos.
+        invitado), la app envía a Avalon Tracker las rutas, portales y notas de tus mapas, con sus horas y estados.
+        De cada móvil vinculado guardamos un identificador, su nombre o modelo, la huella de su
+        credencial (que solo sirve para la API de la app) y las fechas de alta, último uso y
+        revocación, para que puedas reconocerlo y revocarlo desde tu perfil. Puedes desvincular el
+        móvil cuando quieras: las rutas se quedan en él y, si lo vuelves a vincular, pueden subirse a
+        la cuenta que elijas. Si configuras un webhook de Discord, las rutas que decidas enviar van a ese canal de Discord. Los enlaces y códigos QR de una ruta llevan la ruta y sus notas dentro
+        del propio enlace. Los enlaces de un mapa dan acceso a lo que hay en el servidor, para ver o
+        para editar, y puedes revocarlos; lo que otra persona ya se haya descargado puede quedarse en
+        su móvil. Las fichas de zona piden los precios públicos de mercado (Albion Online Data Project)
+        a avalontracker.app: se envían la zona, el servidor del juego y el encantamiento, sin tu
+        cuenta.
       </p>
       <p>
         <strong>Formulario de sugerencias</strong>: si nos escribes desde la página de{" "}
         <Link href="/feedback">sugerencias</Link>, recogemos tu mensaje y, si los pones, tu correo y
-        tu usuario de Discord (los dos son opcionales). Los enviamos a Vigil Bot, nuestro servicio de
+        tu usuario de Discord (los dos son opcionales). También van el idioma, la versión de la web y el
+        navegador que usas. Los enviamos a Vigil Bot, nuestro servicio de
         soporte, que abre un tique en nuestro servidor de Discord para atenderte.
       </p>
       <p>
-        <strong>No recogemos</strong>: IP persistente, datos de pago, datos de juego de Albion Online
-        más allá de nombres de zona, ni información de otros jugadores fuera de tu clan.
+        <strong>No recogemos</strong> datos de pago ni accedemos a tu partida de Albion Online: solo hay lo
+        que tú y las personas con las que compartes un mapa escribís en él. No guardamos tu IP en la
+        base de datos: se usa en memoria, como mucho 24 horas, para frenar abusos.
       </p>
 
       <h2>🎯 Finalidad y base legal</h2>
       <p>Usamos tus datos exclusivamente para prestar el servicio:</p>
       <ul>
         <li>
-          <strong>Autenticación</strong> (base legal: ejecución de contrato — el servicio no funciona
-          sin identificarte).
+          <strong>Autenticación</strong> (base legal: ejecución de contrato — hace falta para sincronizar y
+          para los mapas compartidos; las rutas guardadas en el móvil y las páginas públicas funcionan
+          sin cuenta).
         </li>
         <li>
           <strong>Sincronización de roles</strong> con el servidor Discord de tu clan via Vigil Bot
@@ -97,8 +103,8 @@ function Spanish() {
         </li>
         <li>
           <strong>Auditoría</strong> de acciones en clanes para que los admin vean quién hizo qué,
-          también desde la app. Al cambiar una nota de ruta o de salto se apunta el texto nuevo con tu
-          nombre (base legal: interés legítimo — seguridad y trazabilidad).
+          también desde la app. Al cambiar una nota de ruta o de salto se apunta el texto nuevo con tu nombre, hasta que
+          esa ruta o ese salto se elimina del todo (base legal: interés legítimo — seguridad y trazabilidad).
         </li>
       </ul>
       <p>
@@ -153,15 +159,16 @@ function Spanish() {
           actividad (o antes, si entras con Discord y se fusiona con tu cuenta, o si pides su borrado).
         </li>
         <li>
-          <strong>Dispositivos vinculados</strong>: mientras no los revoques o desvincules el móvil;
-          se borran con tu cuenta.
+          <strong>Dispositivos vinculados</strong>: al revocar uno deja de tener acceso. Su registro se borra
+          con tu cuenta.
         </li>
         <li>
-          <strong>Rutas y logs</strong>: mientras el clan al que pertenecen exista.
+          <strong>Rutas</strong>: mientras exista el mapa al que pertenecen o hasta que las borres. Que un
+          portal caduque no siempre borra su ruta.
         </li>
         <li>
           <strong>Rutas y saltos que borras</strong>: pasan 7 días en la papelera, donde se pueden
-          recuperar, y después se eliminan del todo.
+          recuperar, y después se eliminan del todo de la base de datos.
         </li>
         <li>
           <strong>Mensajes del formulario de sugerencias</strong>: mientras haga falta para
@@ -169,14 +176,15 @@ function Spanish() {
           <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
         </li>
         <li>
-          <strong>Audit log</strong>: mientras el clan exista. Al borrarse un clan se eliminan
-          también sus logs (cascade delete).
+          <strong>Historial de acciones</strong>: mientras exista el mapa; al borrarse el mapa se borra
+          entero. El texto de una nota sale del historial cuando su ruta o su salto se elimina del todo.
         </li>
         <li>
           <strong>Solicitudes de borrado</strong>: guardamos la fecha de la solicitud y su resultado. El
           identificador interno de la cuenta y las huellas de sus dispositivos se conservan 7 meses
           después de cerrarla, para poder confirmarte el borrado y volver a aplicarlo si hubiera que
-          restaurar una copia de seguridad; después solo quedan fechas y recuentos.
+          restaurar una copia de seguridad; después solo quedan el estado, la vía por la que llegó, si era de
+          un invitado, las fechas y los recuentos.
         </li>
         <li>
           <strong>Copias de seguridad de la base de datos</strong>: como máximo 7 meses.
@@ -270,7 +278,10 @@ function Spanish() {
           Las copias de seguridad de la base de datos, hasta que caducan: las guardamos como máximo 7
           meses y, si hubiera que restaurar una, volvemos a aplicar los borrados ya hechos.
         </li>
-        <li>Las rutas guardadas solo en tu móvil: no las vemos. Se quedan en él y se borran al desinstalar la app.</li>
+        <li>
+          Las rutas guardadas solo en tu móvil: no las vemos. Se quedan en él y se borran al desinstalar
+          la app, aunque la copia de seguridad del propio móvil puede incluirlas.
+        </li>
       </ul>
       <p>
         Si usas la app como <strong>invitado</strong> y solo desvinculas el móvil, la cuenta no se borra
@@ -289,7 +300,7 @@ function Spanish() {
       <h2>🔒 Seguridad</h2>
       <p>
         Transmitimos todo vía HTTPS. Las contraseñas no se almacenan (autenticación delegada a
-        Discord OAuth). Los secrets/API tokens internos están cifrados. Aplicamos medidas técnicas
+        Discord OAuth). De las credenciales de los móviles y de los enlaces de mapa solo guardamos su huella. Aplicamos medidas técnicas
         razonables contra accesos no autorizados.
       </p>
 
@@ -340,44 +351,50 @@ function English() {
           portals, timers).
         </li>
         <li>
-          <strong>Audit log</strong> of admin actions in clans where you are ADMIN (create/delete
-          routes, settings changes, etc.).
+          <strong>Action log</strong> of each map: who created, changed, deleted, restored or shared
+          something and when, also from the app. The map&apos;s admins can see it.
         </li>
       </ul>
       <p>
         <strong>Map without an account (guest)</strong>: if you create a free map without signing in
-        with Discord, we open an anonymous guest account (no name, email or IP stored) identified
-        only by your browser&apos;s session cookie. It holds the maps and routes you create. If you
+        with Discord, we open a guest account with its own identifier, without asking for your name or email. It is
+        recognised by your browser&apos;s session cookie or, in the app, by the phone&apos;s credential. It holds the maps and routes you create. If you
         later sign in with Discord, those maps move to your account and the guest account is deleted.
       </p>
       <p>
         <strong>Mobile app (iOS / Android)</strong>: works without an account and keeps your routes on
         your device. If you choose to link it to your account (with the QR from the website, with
-        Discord or as a guest), the app sends Avalon Tracker the routes, doors and notes of the map
-        you sync, and the device name so you can recognise and revoke it from your profile; in return
-        it gets a device token that only works for the app API. You can unlink the phone at any time
-        (your routes stay on it) and revoke any device from your profile. If you set up a Discord
-        webhook, the routes you choose to send go to that Discord channel; share links and QR codes
-        carry the route inside the link. Zone pages fetch public market prices (Albion Online Data
-        Project) from avalontracker.app without sending any of your data.
+        Discord or as a guest), the app sends Avalon Tracker the routes, portals and notes of your maps, with their times and
+        statuses. For each linked phone we store an identifier, its name or model, the fingerprint of
+        its credential (which only works for the app API) and the dates it was linked, last used and
+        revoked, so you can recognise and revoke it from your profile. You can unlink the phone at any
+        time: your routes stay on it and, if you link it again, they may be uploaded to the account you
+        choose. If you set up a Discord
+        webhook, the routes you choose to send go to that Discord channel. Links and QR codes for a route carry the route and its notes inside
+        the link. Links for a map give access to what is on the server, to view or to edit, and you can
+        revoke them; whatever someone else has already downloaded may stay on their phone. Zone pages
+        fetch public market prices (Albion Online Data Project) from avalontracker.app: the zone, the
+        game server and the enchantment are sent, without your account.
       </p>
       <p>
         <strong>Feedback form</strong>: if you write to us from the{" "}
         <Link href="/feedback">feedback</Link> page, we collect your message and, if you add them,
-        your email and your Discord username (both optional). We send them to Vigil Bot, our support
+        your email and your Discord username (both optional). Your language, the website version and the
+        browser you use are sent too. We send them to Vigil Bot, our support
         service, which opens a ticket on our Discord server so we can help you.
       </p>
       <p>
-        <strong>We do not collect</strong>: persistent IP, payment data, in-game Albion data beyond
-        zone names, or information about other players outside your clan.
+        <strong>We do not collect</strong> payment data or access your Albion Online game: there is only
+        what you and the people you share a map with write in it. We do not store your IP in the
+        database: it is used in memory, for 24 hours at most, to stop abuse.
       </p>
 
       <h2>🎯 Purpose and legal basis</h2>
       <p>We use your data solely to deliver the service:</p>
       <ul>
         <li>
-          <strong>Authentication</strong> (legal basis: performance of contract — the service can&apos;t
-          work without identifying you).
+          <strong>Authentication</strong> (legal basis: performance of contract — needed to sync and for
+          shared maps; routes kept on the phone and the public pages work without an account).
         </li>
         <li>
           <strong>Role sync</strong> with your clan&apos;s Discord server via Vigil Bot (legal basis:
@@ -385,7 +402,8 @@ function English() {
         </li>
         <li>
           <strong>Audit</strong> of clan actions so admins can see who did what, also from the app. When
-          you change a route or hop note, the new text is recorded with your name (legal basis:
+          you change a route or hop note, the new text is recorded with your name, until
+          that route or hop is permanently deleted (legal basis:
           legitimate interest — security and traceability).
         </li>
       </ul>
@@ -441,29 +459,31 @@ function English() {
           request its deletion).
         </li>
         <li>
-          <strong>Linked devices</strong>: until you revoke them or unlink the phone; deleted with your
-          account.
+          <strong>Linked devices</strong>: once revoked, a device loses access. Its record is deleted with
+          your account.
         </li>
         <li>
-          <strong>Routes and logs</strong>: while the clan they belong to exists.
+          <strong>Routes</strong>: while the map they belong to exists, or until you delete them. A portal
+          expiring does not always delete its route.
         </li>
         <li>
           <strong>Routes and hops you delete</strong>: they stay in the trash for 7 days, where they
-          can be restored, and are then permanently deleted.
+          can be restored, and are then permanently deleted from the database.
         </li>
         <li>
           <strong>Feedback form messages</strong>: for as long as needed to help you; you can ask us
           to delete them at <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
         </li>
         <li>
-          <strong>Audit log</strong>: while the clan exists. When a clan is deleted, its logs are
-          cascade-deleted.
+          <strong>Action log</strong>: while the map exists; when a map is deleted, its whole log goes too.
+          The text of a note leaves the log when its route or hop is permanently deleted.
         </li>
         <li>
           <strong>Deletion requests</strong>: we keep the date of the request and its outcome. The
           account&apos;s internal identifier and the fingerprints of its devices are kept for 7 months
           after the request is closed, so that we can confirm the deletion to you and apply it again if
-          a backup ever had to be restored; after that only dates and counts remain.
+          a backup ever had to be restored; after that only the status, how the request reached us, whether it was a guest account, dates and
+          counts remain.
         </li>
         <li>
           <strong>Database backups</strong>: 7 months at most.
@@ -557,7 +577,10 @@ function English() {
           Database backups, until they expire: we keep them for 7 months at most and, if one ever had to
           be restored, we apply the completed deletions again.
         </li>
-        <li>Routes stored only on your phone: we never see them. They stay on it and are removed when you uninstall the app.</li>
+        <li>
+          Routes stored only on your phone: we never see them. They stay on it and are removed when you
+          uninstall the app, although the phone&apos;s own backup may include them.
+        </li>
       </ul>
       <p>
         If you use the app as a <strong>guest</strong> and only unlink the phone, the account is not
@@ -576,7 +599,7 @@ function English() {
       <h2>🔒 Security</h2>
       <p>
         Everything is served over HTTPS. Passwords are never stored (authentication is delegated to
-        Discord OAuth). Internal secrets/API tokens are encrypted. We apply reasonable technical
+        Discord OAuth). For phone credentials and map links we only store a fingerprint. We apply reasonable technical
         measures against unauthorized access.
       </p>
 

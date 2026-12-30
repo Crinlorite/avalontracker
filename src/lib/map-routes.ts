@@ -10,16 +10,21 @@ export async function loadActiveRoutes(clanId: string): Promise<{ routes: RouteV
     where: { clanId, status: "ACTIVE", deletedAt: null },
     include: {
       hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } },
-      createdBy: { select: { id: true, discordUsername: true, globalNickname: true, displayName: true, discordAvatar: true } },
+      createdBy: { select: { displayName: true } },
     },
     orderBy: { updatedAt: "desc" },
     take: 200,
   });
-  // Un enlace de ver no debe identificar a los editores: solo el nombre
-  // visible que cada uno eligió; nada de usuario, apodo ni avatar de Discord.
-  const routes = (JSON.parse(JSON.stringify(rows)) as RouteView[]).map((r) => ({
-    ...r,
+  // Un enlace de ver no debe identificar a nadie: solo el nombre visible que cada uno eligió. Se listan los campos uno
+  // a uno para que un dato interno nuevo (autor de una nota, quién desactivó…) no salga sin querer.
+  const routes: RouteView[] = rows.map((r) => ({
+    id: r.id, clanId: "", status: r.status, version: r.version, notes: r.notes,
+    updatedAt: r.updatedAt.toISOString(), createdAt: r.createdAt.toISOString(),
     createdBy: { id: "", discordUsername: "", displayName: r.createdBy.displayName, globalNickname: null, discordAvatar: null },
+    hops: r.hops.map((h) => ({
+      id: h.id, order: h.order, portalSize: h.portalSize, expiresAt: h.expiresAt.toISOString(),
+      status: h.status, statusNote: h.statusNote, fromZone: h.fromZone, toZone: h.toZone,
+    })),
   }));
   return { routes, now: now.toISOString() };
 }

@@ -4,6 +4,7 @@ export async function register() {
   const { purgeIdleGuests, scrubDeletionRecords } = await import("@/lib/guest");
   const { refreshPricesJob } = await import("@/lib/market-prices");
   const { sweepTrash } = await import("@/lib/trash");
+  const { scrubAudit } = await import("@/lib/audit");
   const { logger } = await import("@/lib/logger");
   const guests = async () => {
     try {
@@ -29,6 +30,8 @@ export async function register() {
     try {
       const n = await sweepTrash();
       if (n.hops || n.routes) logger.info(n, "trash swept");
+      const scrubbed = await scrubAudit();
+      if (scrubbed) logger.info({ scrubbed }, "audit scrubbed");
     } catch (err) {
       logger.warn({ err }, "trash sweep failed");
     }

@@ -11,7 +11,7 @@ export default function CookiesPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Cookies" updated="Actualizado: 11/12/2026">
+    <LegalPage title="Política de Cookies" updated="Actualizado: 30/12/2026">
       <h2>🍪 Qué son las cookies</h2>
       <p>
         Una cookie es un pequeño archivo de texto que un sitio web guarda en tu navegador. Las hay
@@ -42,7 +42,7 @@ function Spanish() {
         <li>
           <code>avalon_guest_claim</code> — solo si eres invitado y pulsas «Guardar mis mapas con
           Discord»: lleva firmado el identificador de tu cuenta de invitado para pasar tus mapas a tu
-          cuenta de Discord. <code>HttpOnly</code>, <code>SameSite=Lax</code>, caduca a los 10
+          cuenta de Discord. <code>HttpOnly</code>, <code>SameSite=Lax</code>, caduca a los 20
           minutos y se borra al completar el login.
         </li>
       </ul>
@@ -79,7 +79,7 @@ function Spanish() {
 
       <h2>💾 localStorage</h2>
       <p>
-        Además de las cookies, la web guarda tres preferencias en el <code>localStorage</code> de tu
+        Además de las cookies, la web guarda cuatro cosas en el <code>localStorage</code> de tu
         navegador. No son cookies: el navegador no las manda solas al servidor, y se quedan en tu
         dispositivo hasta que borres los datos del sitio.
       </p>
@@ -93,6 +93,9 @@ function Spanish() {
         <li>
           <code>avalon-tracker:layout:v2:…</code>: dónde quedan las zonas en el mapa de cada clan que
           abres, para que no se recoloquen cada vez.
+        </li>
+        <li>
+          <code>terms-notice-…</code>: que ya has cerrado el aviso de cambios en los Términos.
         </li>
       </ul>
 
@@ -112,7 +115,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Cookie Policy" updated="Last updated: 2026-12-11">
+    <LegalPage title="Cookie Policy" updated="Last updated: 2026-12-30">
       <h2>🍪 What cookies are</h2>
       <p>
         A cookie is a small text file a website stores in your browser. Some are technical
@@ -139,7 +142,7 @@ function English() {
         <li>
           <code>avalon_guest_claim</code> — only if you are a guest and press «Keep my maps with
           Discord»: it carries your signed guest account id so your maps move to your Discord
-          account. <code>HttpOnly</code>, <code>SameSite=Lax</code>, expires after 10 minutes and is
+          account. <code>HttpOnly</code>, <code>SameSite=Lax</code>, expires after 20 minutes and is
           deleted when the sign-in completes.
         </li>
         <li>
@@ -179,7 +182,7 @@ function English() {
 
       <h2>💾 localStorage</h2>
       <p>
-        Besides cookies, the site stores three preferences in your browser&apos;s{" "}
+        Besides cookies, the site stores four things in your browser&apos;s{" "}
         <code>localStorage</code>. They are not cookies: your browser does not send them to the server
         on its own, and they stay on your device until you clear the site&apos;s data.
       </p>
@@ -193,6 +196,9 @@ function English() {
         <li>
           <code>avalon-tracker:layout:v2:…</code>: where the zones sit on the map of each clan you
           open, so they don&apos;t rearrange every time.
+        </li>
+        <li>
+          <code>terms-notice-…</code>: that you have already closed the notice about changes to the Terms.
         </li>
       </ul>
 

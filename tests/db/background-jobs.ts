@@ -5,7 +5,7 @@ import { vi } from "vitest";
 export async function runBackgroundJobs(): Promise<void> {
   const { register } = await import("@/instrumentation");
   // Módulos que register() importa: ya cargados, los temporizadores capturados no los frenan.
-  await Promise.all([import("@/lib/guest"), import("@/lib/market-prices"), import("@/lib/logger"), import("@/lib/trash")]);
+  await Promise.all([import("@/lib/guest"), import("@/lib/market-prices"), import("@/lib/logger"), import("@/lib/trash"), import("@/lib/audit")]);
   const jobs: (() => unknown)[] = [];
   const capture = ((fn: () => unknown) => { jobs.push(fn); return { unref() {} }; }) as unknown as typeof setTimeout;
   const env = { NEXT_RUNTIME: process.env.NEXT_RUNTIME, AODP_DISABLED: process.env.AODP_DISABLED };

@@ -71,7 +71,10 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     data: parsed.data,
   });
 
-  await logAudit(clanId, session.user.id, "SETTINGS_CHANGE", undefined, parsed.data as Record<string, unknown>);
+  // La dirección del webhook es un secreto: se apunta que cambió, no cuál es.
+  const { discordWebhookUrl, ...rest } = parsed.data;
+  await logAudit(clanId, session.user.id, "SETTINGS_CHANGE", undefined,
+    discordWebhookUrl === undefined ? rest : { ...rest, discordWebhookUrl: discordWebhookUrl === null ? null : "changed" });
 
   return NextResponse.json(clan);
 }
