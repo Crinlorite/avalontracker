@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { signIn } from "next-auth/react";
@@ -20,6 +20,9 @@ export function SharedMap({ token, role, map, initial }: { token: string; role: 
   const [error, setError] = useState<string | null>(null);
   const { data } = useSWR<Payload>(`/api/v1/shares/${token}`, { fallbackData: { map, role, ...initial }, refreshInterval: 30_000, revalidateOnFocus: true });
   const routes = data?.routes ?? initial.routes;
+
+  // Las posiciones se guardaban en el navegador con el enlace entero, que da acceso al mapa: ahora van con el id del mapa.
+  useEffect(() => { try { window.localStorage.removeItem(`avalon-tracker:layout:v2:share:${token}`); } catch { /* sin almacenamiento */ } }, [token]);
 
   async function join() {
     setBusy(true); setError(null);
@@ -49,7 +52,7 @@ export function SharedMap({ token, role, map, initial }: { token: string; role: 
       {error && <p role="alert" className="px-4 pt-2 text-sm text-red-300">{error}</p>}
       <div className="m-4 flex h-[70vh] min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-slate-800">
         {routes.length === 0 ? <p className="p-6 text-slate-400">{t("share.empty")}</p> : (
-          <ClanGraph clanId={`share:${token}`} routes={routes} anchor={map.anchorZone} onNodeClick={() => {}} readOnly />
+          <ClanGraph clanId={`share:${map.id}`} routes={routes} anchor={map.anchorZone} onNodeClick={() => {}} readOnly />
         )}
       </div>
     </div>

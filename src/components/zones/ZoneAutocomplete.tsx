@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { suggestKey } from "@/lib/suggest-keys";
 import { useZoneSearch, type ZoneSuggestion } from "@/hooks/useZoneSearch";
 import { ZoneBadges } from "./ZoneBadges";
@@ -18,6 +18,9 @@ export function ZoneAutocomplete({
   const { suggestions } = useZoneSearch(value, open && value.length > 0);
   const show = open && suggestions.length > 0;
   const active = Math.min(hi, suggestions.length - 1);
+
+  // La lista es más larga que su hueco: la elegida con las flechas tiene que verse.
+  useEffect(() => { if (show) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" }); }, [show, active, listId]);
 
   function select(s: ZoneSuggestion) {
     onChange(s.name);

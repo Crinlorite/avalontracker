@@ -53,9 +53,11 @@ it("la dirección del webhook no se apunta, y la que quedó apuntada se quita", 
   expect((await patch({ discordWebhookUrl: null, name: "Otro nombre" })).status).toBe(200);
   const lines = await prisma.auditLog.findMany({ where: { clanId: m.clan.id, action: "SETTINGS_CHANGE" }, orderBy: { id: "asc" } });
   expect(lines.map((l) => l.details)).toEqual([{ discordWebhookUrl: "changed" }, { discordWebhookUrl: null, name: "Otro nombre" }]);
-  const old = await m.line("SETTINGS_CHANGE", null, { discordWebhookUrl: HOOK, name: "x" });
+  const old = await m.line("SETTINGS_CHANGE", null, { discordWebhookUrl: HOOK.replace("https", "HTTPS"), name: "x" });
+  const off = await m.line("SETTINGS_CHANGE", null, { discordWebhookUrl: null });
   await runBackgroundJobs();
   expect(await m.details(old.id)).toEqual({ discordWebhookUrl: "changed", name: "x" });
+  expect(await m.details(off.id)).toEqual({ discordWebhookUrl: null });
 });
 
 it("un enlace de ver no lleva identificadores internos de nadie", async () => {
@@ -66,4 +68,17 @@ it("un enlace de ver no lleva identificadores internos de nadie", async () => {
   expect(routes[0]).toMatchObject({ id: m.route.id, notes: "nota", createdBy: { id: "", displayName: m.u.displayName }, hops: [{ portalSize: 7, statusNote: "gankers", fromZone: { name: "Casitos-Atinaum" } }] });
   expect(JSON.stringify(routes)).not.toContain(m.u.id);
   expect(JSON.stringify(routes)).not.toContain(m.clan.id);
+});
+
+it("desde la app también consta quién borró y quién restauró una ruta", async () => {
+  const { applyChanges } = await import("@/lib/sync");
+  const m = await mapWithRoute();
+  const push = async (deletedAt: string | null) => {
+    const base = (await prisma.route.findUniqueOrThrow({ where: { id: m.route.id } })).updatedAt.toISOString();
+    return applyChanges(m.clan.id, m.u.id, { routes: [{ id: m.route.id, deletedAt, baseUpdatedAt: base }], hops: [] } as never, "ADMIN");
+  };
+  expect((await push(new Date().toISOString())).applied).toHaveLength(1);
+  expect((await push(null)).applied).toHaveLength(1);
+  const lines = await prisma.auditLog.findMany({ where: { clanId: m.clan.id, id: { gt: m.hopNote.id } }, orderBy: { id: "asc" } });
+  expect(lines.map((l) => [l.action, l.details])).toEqual([["ROUTE_DELETE", { via: "sync" }], ["ROUTE_HOPS_RESTORE", { via: "sync" }]]);
 });

@@ -51,6 +51,6 @@ export async function scrubAudit(): Promise<number> {
       AND NOT EXISTS (SELECT 1 FROM "RouteHop" h WHERE h.id::text = a."targetId")`;
   const webhooks = await prisma.$executeRaw`
     UPDATE "AuditLog" a SET details = jsonb_set(a.details, '{discordWebhookUrl}', '"changed"')
-    WHERE a.action = 'SETTINGS_CHANGE' AND a.details->>'discordWebhookUrl' LIKE 'http%'`;
+    WHERE a.action = 'SETTINGS_CHANGE' AND a.details->>'discordWebhookUrl' <> 'changed'`;
   return routes + hops + webhooks;
 }

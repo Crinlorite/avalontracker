@@ -114,7 +114,8 @@ export function ClanGraph({
       const detail = (ev as CustomEvent<{ routeId: string; hopId: number }>).detail;
       if (!detail) return;
       const target = hopToEdit(routes, detail, readOnly);
-      if (target) setEditingHop(target);
+      // Con la ventana abierta se puede llegar con Tab al tiempo de otro portal: no se cambia de portal a mitad de edición.
+      if (target) setEditingHop((open) => open ?? target);
     }
     node.addEventListener("avalon:edit-hop-time", handler);
     return () => node.removeEventListener("avalon:edit-hop-time", handler);
@@ -192,6 +193,7 @@ export function ClanGraph({
       </ReactFlow>
       {editingHop && (
         <EditHopTimeModal
+          key={editingHop.hop.id}
           clanId={clanId}
           routeId={editingHop.routeId}
           hop={editingHop.hop}

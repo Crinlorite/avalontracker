@@ -207,8 +207,10 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
         await tx.routeHop.updateMany({ where: { routeId: r.id, deletedAt: existing.deletedAt }, data: { deletedAt: null } });
       }
       // La nota queda apuntada a nombre de quien la escribe: al borrar su cuenta se busca por ahí.
+      const moved = nextDeleted && !existing.deletedAt ? "ROUTE_DELETE" : nextDeleted === null && existing.deletedAt ? "ROUTE_HOPS_RESTORE" : null;
+      if (moved) await logAudit(clanId, userId, moved, r.id, { via: "sync" }, tx);
       if (r.notes && r.notes !== existing.notes) await logAudit(clanId, userId, "ROUTE_UPDATE", r.id, { via: "sync", notes: r.notes }, tx);
-      else touchedRoutes.add(r.id);
+      else if (!moved) touchedRoutes.add(r.id);
       return { applied: { key, server: routeRow(updated) } };
     };
     try {
