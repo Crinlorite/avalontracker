@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const clan = await prisma.clan.findUnique({ where: { discordGuildId: data.guildId } });
     if (!user || !clan) return NextResponse.json({ ignored: true });
 
-    await saveDiscordMembership(clan.id, user.id, false, null, new Date());
+    await saveDiscordMembership(clan.id, user.id, clan.createdById === user.id, null, new Date());
 
     await logAudit(clan.id, user.id, "MEMBER_LEFT");
     return NextResponse.json({ ok: true });

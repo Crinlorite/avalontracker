@@ -20,11 +20,11 @@ export function RoleMappingEditor({ clanId }: { clanId: string }) {
   const [newRoleId, setNewRoleId] = useState<string>("");
   const [newAppRole, setNewAppRole] = useState<AppRole>("VIEWER");
 
-  async function save(discordRoleId: string, discordRoleName: string, appRole: AppRole): Promise<boolean> {
-    const res = await fetch(`/api/clans/${clanId}/role-mappings`, {
-      method: "POST",
+  async function save(method: "POST" | "PATCH", path: string, body: object): Promise<boolean> {
+    const res = await fetch(`/api/clans/${clanId}/role-mappings${path}`, {
+      method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ discordRoleId, discordRoleName, appRole }),
+      body: JSON.stringify(body),
     });
     if (res.ok) toast.success(t("roles.saved"));
     else toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "settings.saveError"));
@@ -35,7 +35,7 @@ export function RoleMappingEditor({ clanId }: { clanId: string }) {
   async function addMapping() {
     const role = discordRoles.find((r) => r.id === newRoleId);
     if (!role) return toast.error(t("roles.invalid"));
-    if (await save(role.id, role.name, newAppRole)) setNewRoleId("");
+    if (await save("POST", "", { discordRoleId: role.id, discordRoleName: role.name, appRole: newAppRole })) setNewRoleId("");
   }
 
   async function removeMapping(id: number) {
@@ -68,7 +68,7 @@ export function RoleMappingEditor({ clanId }: { clanId: string }) {
                   <span className="font-medium text-white">{m.discordRoleName}</span>
                   <span className="mx-2 text-slate-500">→</span>
                   <select value={m.appRole} aria-label={`${m.discordRoleName}: ${t("roles.appRole")}`}
-                    onChange={(e) => save(m.discordRoleId, m.discordRoleName, e.target.value as AppRole)}
+                    onChange={(e) => save("PATCH", `/${m.id}`, { appRole: e.target.value })}
                     className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-white">
                     {ROLES.map((r) => <option key={r} value={r}>{roleLabel(r, t)}</option>)}
                   </select>

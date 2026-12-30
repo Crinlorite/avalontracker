@@ -169,6 +169,31 @@ describe("rol en un clan de Discord", () => {
     expect(await perms.requireRole(x.id, clan.id, "EDITOR", "WRITE")).toEqual({ role: "EDITOR", stale: true });
   });
 
+  it("quien creó el clan sigue siendo ADMIN cuando llega el aviso de que ha salido del servidor", async () => {
+    const { lead, clan } = await clanWithMember();
+    bot.reply = roles(); expect((await perms.requireRole(lead.id, clan.id, "ADMIN", "WRITE")).role).toBe("ADMIN");
+    const { createHmac } = await import("node:crypto"); const { POST } = await import("@/app/api/webhooks/vigil/member-leave/route");
+    const body = JSON.stringify({ guildId: clan.discordGuildId, discordId: lead.discordId, timestamp: new Date().toISOString() });
+    expect((await POST(new Request("http://t/x", { method: "POST", body, headers: { "x-vigil-signature": createHmac("sha256", process.env.VIGIL_BOT_SHARED_SECRET!).update(body).digest("hex") } }))).status).toBe(200);
+    bot.reply = notFound("member-not-found");
+    expect((await perms.requireRole(lead.id, clan.id, "ADMIN", "WRITE")).role).toBe("ADMIN");
+    expect(await stored(lead.id, clan.id)).toMatchObject({ appRole: "ADMIN", roleSource: "creator:permanent" }); // sigue en sus listados
+  });
+
+  it("cambiar el rol de una asignación que otra persona acaba de quitar no la vuelve a crear", async () => {
+    const { lead, x, clan, mapping } = await clanWithMember(); session.current = { user: { id: lead.id } };
+    const one = await import("@/app/api/clans/[clanId]/role-mappings/[id]/route"); const at = { params: Promise.resolve({ clanId: clan.id, id: String(mapping.id) }) };
+    const change = (appRole: string) => one.PATCH(new Request("http://t/x", { method: "PATCH", body: JSON.stringify({ appRole }) }), at);
+    expect((await change("VIEWER")).status).toBe(200); expect((await stored(x.id, clan.id)).appRole).toBe("VIEWER");
+    expect((await change("JEFE")).status).toBe(400);
+    expect((await one.DELETE(new Request("http://t/x", { method: "DELETE" }), at)).status).toBe(204);
+    expect((await change("EDITOR")).status).toBe(404);
+    expect(await prisma.clanRoleMapping.count({ where: { clanId: clan.id } })).toBe(0); expect((await stored(x.id, clan.id)).appRole).toBeNull();
+    // Ni la de otro clan.
+    const other = await clanWithMember(); session.current = { user: { id: lead.id } };
+    expect((await one.PATCH(new Request("http://t/x", { method: "PATCH", body: JSON.stringify({ appRole: "ADMIN" }) }), { params: Promise.resolve({ clanId: clan.id, id: String(other.mapping.id) }) })).status).toBe(404);
+  });
+
   it("un 404 que no viene del bot es una caída: vale el último rol y no se guarda como «bot ausente»", async () => {
     const { x, clan } = await clanWithMember();
     bot.reply = () => new Response("404 page not found", { status: 404 }); perms.invalidateRoleCache(x.id, clan.id);
