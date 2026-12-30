@@ -131,6 +131,11 @@ function Spanish() {
           <strong>Google Drive</strong> — guarda las copias de seguridad de la base de datos, cifradas
           antes de salir de nuestras máquinas; la clave solo la tenemos nosotros.
         </li>
+        <li>
+          <strong>Ko-fi</strong> — solo si dejas una propina en la web. El pago se hace en su página, y
+          nos enseña lo que pongas allí (nombre, correo y mensaje) y el importe. Lo usamos solo para
+          llevar las cuentas y no lo unimos a tu cuenta de Avalon Tracker.
+        </li>
       </ul>
       <p>
         <strong>No cedemos datos a anunciantes, brokers, ni terceros ajenos al funcionamiento del
@@ -412,6 +417,11 @@ function English() {
         <li>
           <strong>Google Drive</strong> — stores the database backups, encrypted before they leave our
           machines; only we hold the key.
+        </li>
+        <li>
+          <strong>Ko-fi</strong> — only if you leave a tip on the web. The payment is made on its page,
+          and it shows us what you enter there (name, email and message) and the amount. We use it only
+          for our accounts and do not link it to your Avalon Tracker account.
         </li>
       </ul>
       <p>

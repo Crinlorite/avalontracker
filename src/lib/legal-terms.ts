@@ -72,7 +72,7 @@ En este texto, «nosotros» es el titular y «tú» eres quien usa Avalon Tracke
 2. Qué es Avalon Tracker
 Una herramienta gratuita, hecha por fans, para jugadores de Albion Online. Sirve para apuntar rutas de portales de los Caminos de Avalon con su cuenta atrás, compartirlas con tu gremio, consultar las 400 zonas de Avalon y ver precios de mercado orientativos.
 No hay suscripciones, cuentas de pago ni publicidad, y todas las funciones son gratis.
-Si quieres apoyarlo, puedes dejar una propina voluntaria, que no desbloquea nada: en las apps, mediante una compra integrada que cobra la tienda (App Store o Google Play); en la web, en Ko-fi. Nosotros no te pedimos datos de pago.
+Si quieres apoyarlo, puedes dejar una propina voluntaria, que no desbloquea nada: en las apps, mediante una compra integrada que cobra la tienda (App Store o Google Play); en la web, en Ko-fi. Verás el importe antes de confirmar. El cobro y los reembolsos los gestiona la tienda, o Ko-fi en su caso, según sus condiciones; esto no limita tus derechos como consumidor. Nosotros no te pedimos datos de pago.
 No es un producto oficial de Albion Online (apartado 13).
 
 3. Cuándo aceptas estos términos
@@ -195,7 +195,7 @@ In this text, "we" means the owner and "you" means whoever uses Avalon Tracker.
 2. What Avalon Tracker is
 A free, fan-made tool for Albion Online players. It lets you record Roads of Avalon portal routes with their countdowns, share them with your guild, browse the 400 Avalon zones and check indicative market prices.
 There are no subscriptions, paid accounts or ads, and all features are free.
-If you want to support it, you can leave a voluntary tip, which unlocks nothing: in the apps, through an in-app purchase charged by the store (App Store or Google Play); on the web, on Ko-fi. We never ask for payment details ourselves.
+If you want to support it, you can leave a voluntary tip, which unlocks nothing: in the apps, through an in-app purchase charged by the store (App Store or Google Play); on the web, on Ko-fi. You will see the amount before you confirm. Charges and refunds are handled by the store, or by Ko-fi where applicable, under their own terms; this does not limit your rights as a consumer. We never ask for payment details ourselves.
 It is not an official Albion Online product (section 13).
 
 3. When you accept these terms
