@@ -58,7 +58,7 @@ export function splitLinks(text: string): LinkPart[] {
 }
 
 const ES = `TÉRMINOS DEL SERVICIO
-Vigentes desde: 16/12/2026
+Vigentes desde: 15/01/2027
 Estos términos son el acuerdo entre tú y el titular de Avalon Tracker. Valen para la web https://avalontracker.app y para las apps de Avalon Tracker para Android e iOS.
 
 1. Quién presta el servicio
@@ -71,7 +71,8 @@ En este texto, «nosotros» es el titular y «tú» eres quien usa Avalon Tracke
 
 2. Qué es Avalon Tracker
 Una herramienta gratuita, hecha por fans, para jugadores de Albion Online. Sirve para apuntar rutas de portales de los Caminos de Avalon con su cuenta atrás, compartirlas con tu gremio, consultar las 400 zonas de Avalon y ver precios de mercado orientativos.
-No hay compras, suscripciones, cuentas de pago ni publicidad, y no te pedimos datos de pago.
+No hay suscripciones, cuentas de pago ni publicidad, y todas las funciones son gratis.
+Si quieres apoyarlo, puedes dejar una propina voluntaria, que no desbloquea nada: en las apps, mediante una compra integrada que cobra la tienda (App Store o Google Play); en la web, en Ko-fi. Nosotros no te pedimos datos de pago.
 No es un producto oficial de Albion Online (apartado 13).
 
 3. Cuándo aceptas estos términos
@@ -180,7 +181,7 @@ avalon@crintech.pro es el punto de contacto único de Avalon Tracker, tanto para
 `;
 
 const EN = `TERMS OF SERVICE
-Effective from: 2026-12-16
+Effective from: 2027-01-15
 These terms are the agreement between you and the owner of Avalon Tracker. They cover the website https://avalontracker.app and the Avalon Tracker apps for Android and iOS.
 
 1. Who provides the service
@@ -193,7 +194,8 @@ In this text, "we" means the owner and "you" means whoever uses Avalon Tracker.
 
 2. What Avalon Tracker is
 A free, fan-made tool for Albion Online players. It lets you record Roads of Avalon portal routes with their countdowns, share them with your guild, browse the 400 Avalon zones and check indicative market prices.
-There are no purchases, subscriptions, paid accounts or ads, and we never ask for payment details.
+There are no subscriptions, paid accounts or ads, and all features are free.
+If you want to support it, you can leave a voluntary tip, which unlocks nothing: in the apps, through an in-app purchase charged by the store (App Store or Google Play); on the web, on Ko-fi. We never ask for payment details ourselves.
 It is not an official Albion Online product (section 13).
 
 3. When you accept these terms
@@ -306,7 +308,7 @@ export const TERMS = { es: ES, en: EN } as const;
 // Aviso visible de unos Términos nuevos (apartado 17: los cambios importantes se
 // anuncian en la web al menos 15 días antes). `effective` es el día en que rigen
 // (AAAA-MM-DD, el mismo de «Vigentes desde»); null sin aviso.
-export const TERMS_NOTICE: { effective: string } | null = { effective: "2026-12-16" };
+export const TERMS_NOTICE: { effective: string } | null = { effective: "2027-01-15" };
 
 /** ¿Se enseña el aviso? Hasta el día en que rigen (hora de Madrid); después, no. */
 export function termsNoticeVisible(n: { effective: string } | null, now: Date): boolean {

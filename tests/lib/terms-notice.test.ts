@@ -10,8 +10,8 @@ import { TermsNoticeView } from "@/components/legal/TermsNotice";
 import { PRIVATE_AREA_PREFIXES, hasSidebar } from "@/lib/private-area";
 
 it("el texto es el aprobado, en los dos idiomas", () => {
-  expect(translate("es", "terms.notice", { date: "16/12/2026" })).toBe("Hemos actualizado los Términos: explican mejor qué pasa con lo que aportaste si borras tu cuenta. Rigen desde el 16/12/2026.");
-  expect(translate("en", "terms.notice", { date: "2026-12-16" })).toBe("We have updated the Terms: they explain more clearly what happens to what you added if you delete your account. They apply from 2026-12-16.");
+  expect(translate("es", "terms.notice", { date: "15/01/2027" })).toBe("Hemos actualizado los Términos: desde las apps se podrá dejar una propina voluntaria, que no desbloquea nada. Todo sigue siendo gratis. Rigen desde el 15/01/2027.");
+  expect(translate("en", "terms.notice", { date: "2027-01-15" })).toBe("We have updated the Terms: from the apps you will be able to leave a voluntary tip, which unlocks nothing. Everything stays free. They apply from 2027-01-15.");
   expect(translations.es["terms.noticeLink"]).toBe("Ver los Términos"); expect(translations.en["terms.noticeLink"]).toBe("See the Terms");
 });
 
