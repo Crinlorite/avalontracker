@@ -50,6 +50,18 @@ function detailString(details: Prisma.JsonValue | null, key: string): string | n
   return typeof v === "string" && v !== "" ? v : null;
 }
 
+/** Quién escribió por última vez el texto que hay ahora (`current`: destino → texto), según la auditoría. */
+async function textAuthors(db: Db, actions: string[], key: string, current: Map<string, string>): Promise<Map<string, string>> {
+  const authors = new Map<string, string>();
+  if (!current.size) return authors;
+  const lines = await db.auditLog.findMany({
+    where: { action: { in: actions }, targetId: { in: [...current.keys()] } }, orderBy: { id: "desc" },
+    select: { userId: true, targetId: true, details: true },
+  });
+  for (const l of lines) if (!authors.has(l.targetId!) && detailString(l.details, key) === current.get(l.targetId!)) authors.set(l.targetId!, l.userId);
+  return authors;
+}
+
 /** Solo lee: qué tocaría el borrado. Lo usan la simulación y el propio borrado. */
 export async function planDeletion(db: Db, userId: string): Promise<DeletionPlan> {
   const personal = await db.clan.findMany({ where: { createdById: userId, kind: "PERSONAL" }, select: { id: true } });
@@ -65,33 +77,26 @@ export async function planDeletion(db: Db, userId: string): Promise<DeletionPlan
   const audit = await db.auditLog.findMany({ where: { userId, ...outside }, select: { action: true, targetId: true, details: true, clanId: true } });
 
   // Notas de rutas de otros que siguen siendo las que escribió él.
-  const notesByRoute = new Map<string, Set<string>>();
-  for (const a of audit) {
-    if ((a.action !== "ROUTE_UPDATE" && a.action !== "ROUTE_DISABLE") || !a.targetId) continue;
-    const n = detailString(a.details, "notes");
-    if (n) notesByRoute.set(a.targetId, (notesByRoute.get(a.targetId) ?? new Set()).add(n));
-  }
-  const noteCandidates = notesByRoute.size
-    ? await db.route.findMany({ where: { id: { in: [...notesByRoute.keys()] }, createdById: { not: userId }, notes: { not: null }, ...outside }, select: { id: true, notes: true } })
-    : [];
-  const routeNoteIds = noteCandidates.filter((r) => notesByRoute.get(r.id)!.has(r.notes!)).map((r) => r.id);
+  const targets = (key: string, ...actions: string[]) =>
+    [...new Set(audit.filter((a) => actions.includes(a.action) && a.targetId && detailString(a.details, key)).map((a) => a.targetId!))];
+  const routeActions = ["ROUTE_UPDATE", "ROUTE_DISABLE"];
+  const noteCandidates = await db.route.findMany({
+    where: { id: { in: targets("notes", ...routeActions) }, createdById: { not: userId }, notes: { not: null }, ...outside },
+    select: { id: true, notes: true },
+  });
+  const routeNoteAuthor = await textAuthors(db, routeActions, "notes", new Map(noteCandidates.map((r) => [r.id, r.notes!])));
+  const routeNoteIds = noteCandidates.filter((r) => routeNoteAuthor.get(r.id) === userId).map((r) => r.id);
 
-  // Notas de saltos de rutas de otros: las de los saltos que marcó y las que escribió.
-  const notesByHop = new Map<string, Set<string>>();
-  for (const a of audit) {
-    if ((a.action !== "HOP_STATUS_CHANGED" && a.action !== "HOP_EXTENDED") || !a.targetId) continue;
-    const n = detailString(a.details, "statusNote");
-    if (n) notesByHop.set(a.targetId, (notesByHop.get(a.targetId) ?? new Set()).add(n));
-  }
-  const hopIdsFromAudit = [...notesByHop.keys()].map(Number).filter((n) => Number.isInteger(n));
+  // Notas de saltos de rutas de otros: las que escribió y, si no consta quién lo hizo, las de los saltos que marcó.
+  const hopActions = ["HOP_STATUS_CHANGED", "HOP_EXTENDED"];
+  const hopIdsFromAudit = targets("statusNote", ...hopActions).map(Number).filter((n) => Number.isInteger(n));
   const othersRoute = { createdById: { not: userId }, ...outside };
   const hopCandidates = await db.routeHop.findMany({
     where: { statusNote: { not: null }, route: othersRoute, OR: [{ statusSetById: userId }, { id: { in: hopIdsFromAudit } }] },
     select: { id: true, statusNote: true, statusSetById: true },
   });
-  const hopNoteIds = hopCandidates
-    .filter((h) => h.statusSetById === userId || notesByHop.get(String(h.id))?.has(h.statusNote!))
-    .map((h) => h.id);
+  const hopNoteAuthor = await textAuthors(db, hopActions, "statusNote", new Map(hopCandidates.map((h) => [String(h.id), h.statusNote!])));
+  const hopNoteIds = hopCandidates.filter((h) => (hopNoteAuthor.get(String(h.id)) ?? h.statusSetById) === userId).map((h) => h.id);
 
   // Partes del ancla: se vacía el que sigue siendo suyo (anchor-author.ts).
   const anchorCandidates = [...new Set(audit.filter((a) => a.action === "ANCHOR_STATUS_UPDATE").map((a) => a.clanId))];

@@ -20,18 +20,22 @@ export function RoleMappingEditor({ clanId }: { clanId: string }) {
   const [newRoleId, setNewRoleId] = useState<string>("");
   const [newAppRole, setNewAppRole] = useState<AppRole>("VIEWER");
 
-  async function addMapping() {
-    const role = discordRoles.find((r) => r.id === newRoleId);
-    if (!role) return toast.error(t("roles.invalid"));
+  async function save(discordRoleId: string, discordRoleName: string, appRole: AppRole): Promise<boolean> {
     const res = await fetch(`/api/clans/${clanId}/role-mappings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ discordRoleId: role.id, discordRoleName: role.name, appRole: newAppRole }),
+      body: JSON.stringify({ discordRoleId, discordRoleName, appRole }),
     });
-    if (!res.ok) return toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "settings.saveError"));
-    toast.success(t("roles.saved"));
-    setNewRoleId("");
-    mutate();
+    if (res.ok) toast.success(t("roles.saved"));
+    else toast.error(apiErrorText(await res.json().catch(() => null), t, lang, "settings.saveError"));
+    await mutate();
+    return res.ok;
+  }
+
+  async function addMapping() {
+    const role = discordRoles.find((r) => r.id === newRoleId);
+    if (!role) return toast.error(t("roles.invalid"));
+    if (await save(role.id, role.name, newAppRole)) setNewRoleId("");
   }
 
   async function removeMapping(id: number) {
@@ -63,7 +67,11 @@ export function RoleMappingEditor({ clanId }: { clanId: string }) {
                 <div>
                   <span className="font-medium text-white">{m.discordRoleName}</span>
                   <span className="mx-2 text-slate-500">→</span>
-                  <span className="rounded bg-indigo-600 px-2 py-0.5 text-xs text-white">{roleLabel(m.appRole, t)}</span>
+                  <select value={m.appRole} aria-label={`${m.discordRoleName}: ${t("roles.appRole")}`}
+                    onChange={(e) => save(m.discordRoleId, m.discordRoleName, e.target.value as AppRole)}
+                    className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-white">
+                    {ROLES.map((r) => <option key={r} value={r}>{roleLabel(r, t)}</option>)}
+                  </select>
                 </div>
                 <button onClick={() => removeMapping(m.id)} className="text-sm text-red-400 hover:text-red-300">{t("common.delete")}</button>
               </li>

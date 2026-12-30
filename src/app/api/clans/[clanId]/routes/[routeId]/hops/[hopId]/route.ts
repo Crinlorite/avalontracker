@@ -66,6 +66,8 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });
       await logAudit(clanId, userId, status !== undefined ? "HOP_STATUS_CHANGED" : "HOP_EXTENDED", String(hopIdInt), {
         ...parsed.data,
+        // La nota se apunta solo si cambia: quien la reenvía igual no es quien la escribió.
+        statusNote: statusNote === hop.statusNote ? undefined : statusNote,
         ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
       }, tx);
       return NextResponse.json(updated);

@@ -1,7 +1,10 @@
 // Borrado de una cuenta: qué se borra, qué se queda sin nombre y qué no se toca.
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startTestDb } from "./setup";
 import { scenario, discordUser, joinByLink } from "./deletion-fixtures";
+
+const session = { current: null as null | { user: { id: string } } };
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => session.current) }));
 
 let db: Awaited<ReturnType<typeof startTestDb>>;
 let prisma: typeof import("@/lib/prisma").prisma;
@@ -61,6 +64,28 @@ describe("lo escrito desde el móvil en rutas de otros", () => {
     const after = await routeOf(mine.id);
     expect(after.notes).toBeNull(); expect(after.hops).toHaveLength(3); expect(after.hops.map((h) => h.statusNote)).toEqual([null, null, null]);
     expect((await routeOf(kept.id)).notes).toBe("ahora de Bea");
+  });
+
+  it("un texto que otra persona cambia y vuelve a escribir igual es de esa persona; mandarlo sin cambiarlo no lo hace suyo", async () => {
+    const { applyChanges } = await import("@/lib/sync"); const { route } = await import("./deletion-fixtures"); const { PATCH } = await import("@/app/api/clans/[clanId]/routes/[routeId]/route");
+    const s = await scenario(prisma); const r = await route(prisma, s.guild.id, s.bea.id, { notes: "de Bea" }); const same = await route(prisma, s.guild.id, s.bea.id);
+    const write = async (userId: string, id: string, text: string) => {
+      const now = await routeOf(id); const h = now.hops[0];
+      const zone = async (z: number) => (await prisma.zone.findUniqueOrThrow({ where: { id: z } })).name;
+      const res = await applyChanges(s.guild.id, userId, {
+        routes: [{ id, notes: text, baseUpdatedAt: now.updatedAt.toISOString() }],
+        hops: [{ routeId: id, fromZone: await zone(h.fromZoneId), toZone: await zone(h.toZoneId), order: h.order, portalSize: 7, expiresAt: h.expiresAt.toISOString(), status: "ACTIVE", statusNote: text, baseUpdatedAt: h.updatedAt.toISOString() }],
+      } as never, "EDITOR");
+      expect(res.rejected).toHaveLength(0);
+    };
+    await write(s.ana.id, r.id, "Peligro"); await write(s.bea.id, r.id, "Libre"); await write(s.bea.id, r.id, "Peligro");
+    await write(s.ana.id, same.id, "Peligro");
+    await prisma.clan.update({ where: { id: s.guild.id }, data: { createdById: s.bea.id } }); session.current = { user: { id: s.bea.id } }; // ADMIN sin preguntar al bot
+    const res = await PATCH(new Request("http://t/x", { method: "PATCH", body: JSON.stringify({ notes: "Peligro", status: "ACTIVE" }) }), { params: Promise.resolve({ clanId: s.guild.id, routeId: same.id }) });
+    expect(res.status).toBe(200);
+    await erase(s.ana.id);
+    const kept = await routeOf(r.id); expect([kept.notes, kept.hops[0].statusNote]).toEqual(["Peligro", "Peligro"]);
+    const gone = await routeOf(same.id); expect([gone.notes, gone.hops[0].statusNote]).toEqual([null, null]);
   });
 });
 

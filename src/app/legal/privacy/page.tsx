@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-const UPDATED_ISO = "2026-12-23";
+const UPDATED_ISO = "2026-12-30";
 
 export default function PrivacyPolicyPage() {
   const { lang } = useLanguage();
@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Privacidad" updated="Actualizado: 23/12/2026">
+    <LegalPage title="Política de Privacidad" updated="Actualizado: 30/12/2026">
       <h2>👤 Responsable del tratamiento</h2>
       <p>
         El responsable del tratamiento es <strong>Cristobal Ruiz Lorite</strong>, trabajador
@@ -96,8 +96,9 @@ function Spanish() {
           (base legal: interés legítimo + consentimiento al conectar tu cuenta Discord).
         </li>
         <li>
-          <strong>Auditoría</strong> de acciones en clanes para que los admin vean quién hizo qué
-          (base legal: interés legítimo — seguridad y trazabilidad).
+          <strong>Auditoría</strong> de acciones en clanes para que los admin vean quién hizo qué,
+          también desde la app. Al cambiar una nota de ruta o de salto se apunta el texto nuevo con tu
+          nombre (base legal: interés legítimo — seguridad y trazabilidad).
         </li>
       </ul>
       <p>
@@ -259,7 +260,7 @@ function Spanish() {
       <ul>
         <li>Las copias que queden en los móviles de otras personas que no sincronicen en los 7 días siguientes al borrado.</li>
         <li>Los mensajes que ya se publicaron en Discord.</li>
-        <li>Las notas de ruta y de salto puestas desde la app en rutas de otros: no guardan quién las escribió.</li>
+        <li>Las notas de ruta y de salto puestas desde la app en rutas de otros antes del 30/12/2026, cuando no quedó apuntado quién las escribió.</li>
         <li>
           Las copias de seguridad de la base de datos, hasta que caducan: las guardamos como máximo 7
           meses y, si hubiera que restaurar una, volvemos a aplicar los borrados ya hechos.
@@ -304,7 +305,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-23">
+    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-30">
       <h2>👤 Data controller</h2>
       <p>
         The data controller is <strong>Cristobal Ruiz Lorite</strong>, a self-employed individual who
@@ -378,7 +379,8 @@ function English() {
           legitimate interest + consent when you connect your Discord account).
         </li>
         <li>
-          <strong>Audit</strong> of clan actions so admins can see who did what (legal basis:
+          <strong>Audit</strong> of clan actions so admins can see who did what, also from the app. When
+          you change a route or hop note, the new text is recorded with your name (legal basis:
           legitimate interest — security and traceability).
         </li>
       </ul>
@@ -540,7 +542,7 @@ function English() {
       <ul>
         <li>Copies left on the phones of other people who do not sync within 7 days of the deletion.</li>
         <li>Messages already posted on Discord.</li>
-        <li>Route and hop notes added from the app on other people&apos;s routes: they do not record who wrote them.</li>
+        <li>Route and hop notes added from the app on other people&apos;s routes before 2026-12-30, when there is no record of who wrote them.</li>
         <li>
           Database backups, until they expire: we keep them for 7 months at most and, if one ever had to
           be restored, we apply the completed deletions again.

@@ -89,8 +89,64 @@ describe("rol en un clan de Discord", () => {
     expect((await stored(x.id, clan.id)).appRole).toBe("VIEWER");
     // Quitar el mapeo quita el rol a los suyos y a nadie más.
     expect((await one.DELETE(new Request("http://t/x", { method: "DELETE" }), { params: Promise.resolve({ clanId: clan.id, id: String(mapping.id) }) })).status).toBe(204);
-    expect(await stored(x.id, clan.id)).toMatchObject({ appRole: null, roleSource: null });
+    expect(await stored(x.id, clan.id)).toMatchObject({ appRole: null, roleSource: `unmapped:${member}` });
     expect((await stored(y.id, clan.id)).appRole).toBe("EDITOR"); expect((await stored(guest.id, clan.id)).appRole).toBe("VIEWER"); expect((await stored(lead.id, clan.id)).appRole).toBe("ADMIN");
+  });
+
+  it("si se quita un mapeo mientras el bot contesta, la respuesta tardía no devuelve el rol", async () => {
+    const { lead, clan, member, mapping } = await clanWithMember();
+    const y = await discordUser(prisma, "y"); await prisma.clanMember.create({ data: { userId: y.id, clanId: clan.id } });
+    let answer!: (r: Response) => void; let asked!: () => void; const waiting = new Promise<void>((r) => { asked = r; });
+    bot.reply = () => { asked(); return new Promise<Response>((r) => { answer = r; }); };
+    const late = perms.refreshMembersWithoutRole(clan.id); await waiting;
+    session.current = { user: { id: lead.id } };
+    const asking = answer; bot.reply = roles();
+    const one = await import("@/app/api/clans/[clanId]/role-mappings/[id]/route");
+    expect((await one.DELETE(new Request("http://t/x", { method: "DELETE" }), { params: Promise.resolve({ clanId: clan.id, id: String(mapping.id) }) })).status).toBe(204);
+    asking(Response.json({ discordRoleIds: [member], computedAppRole: null })); await late;
+    expect((await stored(y.id, clan.id)).appRole).toBeNull();
+    await expect(perms.requireRole(y.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
+  });
+
+  it("quitar un mapeo y volver a ponerlo devuelve el rol a todo el mundo, también con el bot caído o con muchos miembros", async () => {
+    const { lead, x, clan, member, mapping } = await clanWithMember();
+    session.current = { user: { id: lead.id } };
+    const list = await import("@/app/api/clans/[clanId]/role-mappings/route"); const one = await import("@/app/api/clans/[clanId]/role-mappings/[id]/route");
+    const add = async (appRole: string) => {
+      const res = await list.POST(new Request("http://t/x", { method: "POST", body: JSON.stringify({ discordRoleId: member, discordRoleName: "r", appRole }) }), { params: Promise.resolve({ clanId: clan.id }) });
+      expect(res.status).toBe(201); await background.run(); return (await res.json()) as { id: number };
+    };
+    const remove = async (id: number) => expect((await one.DELETE(new Request("http://t/x", { method: "DELETE" }), { params: Promise.resolve({ clanId: clan.id, id: String(id) }) })).status).toBe(204);
+    // Con el bot caído: se conocen sus roles de Discord.
+    await remove(mapping.id); expect((await stored(x.id, clan.id)).appRole).toBeNull();
+    bot.reply = () => { throw new Error("caído"); };
+    await expect(perms.requireRole(x.id, clan.id, "VIEWER", "GET")).rejects.toMatchObject({ code: "NOT_MEMBER" });
+    await add("VIEWER"); expect((await stored(x.id, clan.id)).appRole).toBe("VIEWER");
+    // Más de 500 personas sin rol guardado, y un fallo suelto del bot por el camino.
+    const ids = Array.from({ length: 501 }, () => snowflake());
+    await prisma.user.createMany({ data: ids.map((d) => ({ discordId: d, discordUsername: `m${d}`, displayName: d, email: `${d}@discord.local` })) });
+    const people = await prisma.user.findMany({ where: { discordId: { in: ids } }, select: { id: true } });
+    await prisma.clanMember.createMany({ data: people.map((p) => ({ userId: p.id, clanId: clan.id })) });
+    let calls = 0; bot.reply = () => (++calls === 3 ? new Response("", { status: 502 }) : roles(member)());
+    await add("EDITOR");
+    expect(await prisma.clanMember.count({ where: { clanId: clan.id, appRole: null } })).toBe(0);
+  }, 60_000);
+
+  it("quien sale del servidor no recupera el rol: ni con una respuesta tardía del bot ni si el mapeo se quita y vuelve", async () => {
+    const { x, clan, member, mapping } = await clanWithMember();
+    let answer!: (r: Response) => void; let asked!: () => void; const waiting = new Promise<void>((r) => { asked = r; });
+    bot.reply = () => { asked(); return new Promise<Response>((r) => { answer = r; }); };
+    perms.invalidateRoleCache(x.id, clan.id); await new Promise((r) => setTimeout(r, 5));
+    const late = perms.getUserRoleInClan(x.id, clan.id); await waiting; await new Promise((r) => setTimeout(r, 5));
+    const { createHmac } = await import("node:crypto"); const { POST } = await import("@/app/api/webhooks/vigil/member-leave/route");
+    const body = JSON.stringify({ guildId: clan.discordGuildId, discordId: x.discordId, timestamp: new Date().toISOString() });
+    const res = await POST(new Request("http://t/x", { method: "POST", body, headers: { "x-vigil-signature": createHmac("sha256", process.env.VIGIL_BOT_SHARED_SECRET!).update(body).digest("hex") } }));
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    answer(Response.json({ discordRoleIds: [member], computedAppRole: null }));
+    expect((await late).appRole).toBeNull(); expect(await stored(x.id, clan.id)).toMatchObject({ appRole: null, roleSource: null });
+    await prisma.clanRoleMapping.delete({ where: { id: mapping.id } }); await perms.applyRoleMappings(clan.id);
+    await prisma.clanRoleMapping.create({ data: { clanId: clan.id, discordRoleId: member, discordRoleName: "Miembro", appRole: "EDITOR" } }); await perms.applyRoleMappings(clan.id);
+    expect((await stored(x.id, clan.id)).appRole).toBeNull();
   });
 
   it("quien sale del servidor se queda sin rol; si el que falta es el bot, el rol se conserva", async () => {

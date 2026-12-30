@@ -302,5 +302,14 @@ describe("hasta 50 portales por ruta", () => {
     expect(await prisma.routeHop.count({ where: { routeId: r.id, deletedAt: null } })).toBe(50);
     const last = (await phone.pull()).hops.find((h) => h.order === 61)!;
     expect((await phone.push({ hops: [edit(last)] })).applied).toHaveLength(1);
+    // Desde el móvil, igual: ni uno nuevo ni recuperar uno borrado; cambiar uno por otro, sí.
+    const extra = { routeId: r.id, fromZone: C, toZone: names[2], order: 62, portalSize: 7 as const, expiresAt: inH(2), status: "ACTIVE" as const };
+    const alive = () => prisma.routeHop.count({ where: { routeId: r.id, deletedAt: null } });
+    expect((await phone.push({ hops: [extra] })).rejected[0]).toMatchObject({ reason: "stale", server: { id: 0 } }); expect(await alive()).toBe(50);
+    const cur = (await phone.pull()).hops.find((h) => h.order === 61)!; await tick();
+    const swap = await phone.push({ hops: [extra, { ...edit(cur), deletedAt: new Date().toISOString() }] });
+    expect(swap.applied).toHaveLength(2); expect(await alive()).toBe(50);
+    const dead = (await phone.pull()).hops.find((h) => h.order === 61)!;
+    expect((await phone.push({ hops: [{ ...edit(dead), deletedAt: undefined }] })).rejected[0]).toMatchObject({ reason: "stale", server: { id: dead.id, deletedAt: dead.deletedAt } }); expect(await alive()).toBe(50);
   });
 });

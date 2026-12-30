@@ -1,4 +1,4 @@
-import type { AppRole, ClanRoleMapping } from "@/generated/prisma/client";
+import type { AppRole, ClanRoleMapping, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { LRUCache } from "lru-cache";
 import { touchIfGuest, touchMapOwner } from "@/lib/guest-activity";
@@ -48,6 +48,8 @@ export function discordMembership(
   return { appRole, roleSource: appRole ? `discord:${discordRoleIds.join(",")}` : null };
 }
 
+const UNMAPPED = "unmapped:";
+
 function discordRoleIdsOf(roleSource: string | null): string[] {
   return roleSource?.startsWith("discord:") ? roleSource.slice("discord:".length).split(",") : [];
 }
@@ -87,25 +89,67 @@ export function invalidateClanRoleCache(clanId: string): void {
   }
 }
 
+// Los roles guardados de un clan se escriben de uno en uno: quien lee los mapeos para guardar
+// un rol y quien los cambia no se cruzan. La caché se llena con el cerrojo puesto.
+function withRoleLock<T>(clanId: string, fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`roles:${clanId}`}, 0))`;
+    return fn(tx);
+  }, { maxWait: 10_000, timeout: 20_000 });
+}
+
+// Guarda el rol que sale de los roles de Discord de una persona (`null`: ya no está en el
+// servidor) con los mapeos de este momento. `askedAt` es cuándo se preguntó: si mientras tanto
+// se ha guardado algo más reciente, vale aquello.
+export async function saveDiscordMembership(clanId: string, userId: string, isCreator: boolean, discordRoleIds: string[] | null, askedAt: Date): Promise<CachedRole> {
+  return withRoleLock(clanId, async (tx) => {
+    const where = { userId_clanId: { userId, clanId } };
+    const saved = await tx.clanMember.findUnique({ where, select: { appRole: true, lastSyncAt: true } });
+    let role: CachedRole;
+    if (!isCreator && saved?.lastSyncAt && saved.lastSyncAt > askedAt) {
+      role = { appRole: saved.appRole, stale: false, syncedAt: saved.lastSyncAt };
+    } else {
+      const mappings = await tx.clanRoleMapping.findMany({ where: { clanId }, select: { discordRoleId: true, appRole: true } });
+      const data = { ...discordMembership(isCreator, discordRoleIds ?? [], mappings), lastSyncAt: askedAt };
+      if (discordRoleIds) await tx.clanMember.upsert({ where, create: { userId, clanId, ...data }, update: data });
+      else await tx.clanMember.updateMany({ where: { userId, clanId }, data });
+      role = { appRole: data.appRole, stale: false, syncedAt: askedAt };
+    }
+    roleCache.set(cacheKey(userId, clanId), role);
+    return role;
+  });
+}
+
 // Tras cambiar los mapeos: los listados leen el rol guardado, así que se vuelve a calcular con
 // los roles de Discord que ya se conocen. Los accesos que no salen de un mapeo no se tocan.
+// Quien se queda sin rol conserva los suyos con `unmapped:`, y lo recupera si el mapeo vuelve.
 export async function applyRoleMappings(clanId: string): Promise<void> {
-  const mappings = await prisma.clanRoleMapping.findMany({ where: { clanId }, select: { discordRoleId: true, appRole: true } });
-  const members = await prisma.clanMember.findMany({
-    where: { clanId, appRole: { not: null }, roleSource: { startsWith: "discord:" } },
-    select: { id: true, appRole: true, roleSource: true },
+  await withRoleLock(clanId, async (tx) => {
+    const mappings = await tx.clanRoleMapping.findMany({ where: { clanId }, select: { discordRoleId: true, appRole: true } });
+    const mapped = { clanId, OR: [{ appRole: { not: null }, roleSource: { startsWith: "discord:" } }, { roleSource: { startsWith: UNMAPPED } }] };
+    const sources = await tx.clanMember.findMany({ where: mapped, distinct: ["roleSource"], select: { roleSource: true } });
+    for (const { roleSource } of sources) {
+      const ids = roleSource!.slice(roleSource!.indexOf(":") + 1);
+      const appRole = resolveAppRole(ids.split(","), mappings);
+      await tx.clanMember.updateMany({ where: { AND: [mapped, { roleSource }] }, data: { appRole, roleSource: `${appRole ? "discord:" : UNMAPPED}${ids}` } });
+    }
   });
-  for (const m of members) {
-    const next = discordMembership(false, discordRoleIdsOf(m.roleSource), mappings);
-    if (next.appRole !== m.appRole) await prisma.clanMember.updateMany({ where: { id: m.id, roleSource: m.roleSource }, data: next });
-  }
   invalidateClanRoleCache(clanId);
 }
 
-// De quien no tiene rol no se guardan los de Discord: se preguntan al bot, uno a uno.
-export async function refreshMembersWithoutRole(clanId: string): Promise<void> {
-  const members = await prisma.clanMember.findMany({ where: { clanId, appRole: null, user: { isGuest: false } }, select: { userId: true }, take: 500 });
-  for (const m of members) if ((await getUserRoleInClan(m.userId, clanId)).stale) return; // sin bot no hay nada que preguntar
+// Del resto de quienes no tienen rol no se guardan los de Discord: se preguntan al bot, uno a
+// uno. Un fallo suelto se reintenta; si el bot sigue sin contestar, se deja.
+export async function refreshMembersWithoutRole(clanId: string, retryMs = [500, 2_000]): Promise<void> {
+  const members = await prisma.clanMember.findMany({ where: { clanId, appRole: null, user: { isGuest: false } }, select: { userId: true } });
+  for (const { userId } of members) {
+    let { stale } = await getUserRoleInClan(userId, clanId);
+    for (const ms of retryMs) {
+      if (!stale) break;
+      await new Promise((r) => setTimeout(r, ms));
+      ({ stale } = await getUserRoleInClan(userId, clanId));
+    }
+    if (stale) return;
+  }
 }
 
 export async function getUserRoleInClan(
@@ -122,7 +166,7 @@ export async function getUserRoleInClan(
   });
   const clan = await prisma.clan.findUnique({
     where: { id: clanId },
-    select: { kind: true, discordGuildId: true, createdById: true, roleMappings: { select: { discordRoleId: true, appRole: true } } },
+    select: { kind: true, discordGuildId: true, createdById: true },
   });
   if (!user || !clan) {
     const miss: CachedRole = { appRole: null, stale: false, syncedAt: new Date() };
@@ -161,6 +205,7 @@ export async function getUserRoleInClan(
   // donde un master con todos los roles se demota al mapear primero
   // los roles de abajo.
   const isCreator = clan.createdById === userId;
+  const askedAt = new Date();
 
   try {
     const { fetchUserRoleFromBot } = (await import(
@@ -171,30 +216,7 @@ export async function getUserRoleInClan(
     // El bot dice qué roles tiene la persona; qué valen aquí se calcula con los
     // mapeos de la base. En un clan de Discord el acceso sale solo de ahí, salvo
     // el de quien lo creó.
-    const { appRole: nextAppRole, roleSource: nextRoleSource } = discordMembership(isCreator, botResult.discordRoleIds, clan.roleMappings);
-
-    const fresh: CachedRole = {
-      appRole: nextAppRole,
-      stale: false,
-      syncedAt: new Date(),
-    };
-    await prisma.clanMember.upsert({
-      where: { userId_clanId: { userId, clanId } },
-      create: {
-        userId,
-        clanId,
-        appRole: nextAppRole,
-        roleSource: nextRoleSource,
-        lastSyncAt: fresh.syncedAt,
-      },
-      update: {
-        appRole: nextAppRole,
-        roleSource: nextRoleSource,
-        lastSyncAt: fresh.syncedAt,
-      },
-    });
-    roleCache.set(key, fresh);
-    return fresh;
+    return await saveDiscordMembership(clanId, userId, isCreator, botResult.discordRoleIds, askedAt);
   } catch (err) {
     // Bot unreachable. El creator del clan se reconoce como ADMIN
     // SIN marcarlo stale: su rol es intrínseco a la fila de Clan
@@ -217,10 +239,7 @@ export async function getUserRoleInClan(
     // La persona ya no está en el servidor: el rol guardado se vacía, igual que
     // con el webhook de salida.
     if (errCode === "VIGIL_MEMBER_NOT_FOUND") {
-      const gone: CachedRole = { appRole: null, stale: false, syncedAt: new Date() };
-      await prisma.clanMember.updateMany({ where: { userId, clanId }, data: { appRole: null, roleSource: null, lastSyncAt: gone.syncedAt } });
-      roleCache.set(key, gone);
-      return gone;
+      return await saveDiscordMembership(clanId, userId, false, null, askedAt);
     }
     if (errCode === "VIGIL_BOT_NOT_IN_GUILD") {
       const notInGuild: CachedRole = {
@@ -238,8 +257,9 @@ export async function getUserRoleInClan(
       where: { userId_clanId: { userId, clanId } },
       select: { appRole: true, roleSource: true, lastSyncAt: true },
     });
+    const mappings = await prisma.clanRoleMapping.findMany({ where: { clanId }, select: { discordRoleId: true, appRole: true } });
     const stale: CachedRole = {
-      appRole: fallback?.appRole ? resolveAppRole(discordRoleIdsOf(fallback.roleSource), clan.roleMappings) : null,
+      appRole: fallback?.appRole ? resolveAppRole(discordRoleIdsOf(fallback.roleSource), mappings) : null,
       stale: true,
       syncedAt: fallback?.lastSyncAt ?? new Date(0),
     };

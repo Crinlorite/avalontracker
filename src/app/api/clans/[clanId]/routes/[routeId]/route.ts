@@ -86,7 +86,9 @@ export async function PATCH(request: Request, { params }: RouteParams) {
           version: { increment: 1 },
         },
       });
-      await logAudit(clanId, userId, wantsDisable ? "ROUTE_DISABLE" : "ROUTE_UPDATE", routeId, parsed.data as Record<string, unknown>, tx);
+      // La nota se apunta solo si cambia: quien la reenvía igual no es quien la escribió.
+      const { notes, ...rest } = parsed.data;
+      await logAudit(clanId, userId, wantsDisable ? "ROUTE_DISABLE" : "ROUTE_UPDATE", routeId, { ...rest, ...(notes !== undefined && notes !== current.notes ? { notes } : {}) }, tx);
       return NextResponse.json(updated);
     });
   } catch (err) {

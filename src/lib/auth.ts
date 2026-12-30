@@ -8,7 +8,7 @@ import { clientIp, ipGroup } from "@/lib/client-ip";
 import { prisma } from "@/lib/prisma";
 import { fetchUserClans } from "@/lib/vigil-bot-client";
 import { logger } from "@/lib/logger";
-import { discordMembership } from "@/lib/permissions";
+import { saveDiscordMembership } from "@/lib/permissions";
 
 // Altas de invitado por red (IPv6 por /64): suficiente para quien juega desde varios
 // navegadores, corta a quien intente llenar la BD de cuentas vacías.
@@ -105,30 +105,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       if (trigger === "signIn" && token.discordId) {
         try {
+          const askedAt = new Date();
           const clans = await fetchUserClans(token.discordId as string);
           for (const c of clans) {
             const clan = await prisma.clan.findUnique({
               where: { discordGuildId: c.guildId },
-              select: { id: true, createdById: true, roleMappings: { select: { discordRoleId: true, appRole: true } } },
+              select: { id: true, createdById: true },
             });
             if (!clan || typeof token.id !== "string") continue;
             // Creador del clan siempre ADMIN de ese clan (ver permissions.ts).
-            const { appRole, roleSource } = discordMembership(clan.createdById === token.id, c.discordRoleIds, clan.roleMappings);
-            await prisma.clanMember.upsert({
-              where: { userId_clanId: { userId: token.id, clanId: clan.id } },
-              create: {
-                userId: token.id,
-                clanId: clan.id,
-                appRole,
-                roleSource,
-                lastSyncAt: new Date(),
-              },
-              update: {
-                appRole,
-                roleSource,
-                lastSyncAt: new Date(),
-              },
-            });
+            await saveDiscordMembership(clan.id, token.id, clan.createdById === token.id, c.discordRoleIds, askedAt);
           }
         } catch (err) {
           logger.warn({ err }, "vigil bot unavailable during signIn; user logged in without clan sync");

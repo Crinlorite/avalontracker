@@ -24,6 +24,9 @@ export const routeChangeSchema = z.object({
   baseUpdatedAt: isoDate.optional(),
 }).strict();
 
+/** Portales abiertos que caben en una ruta, desde la web y desde el móvil. */
+export const MAX_ROUTE_HOPS = 50;
+
 export const hopChangeSchema = z.object({
   routeId: clientId,
   fromZone: z.string().min(1).max(100),
@@ -217,7 +220,9 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
     }
   }
 
-  for (const h of hopsByKey.values()) {
+  // Primero los borrados: al cambiar un portal por otro, el que se quita deja sitio al nuevo.
+  const full = async (tx: Tx, routeId: string) => await tx.routeHop.count({ where: { routeId, deletedAt: null } }) >= MAX_ROUTE_HOPS;
+  for (const h of [...hopsByKey.values()].sort((a, b) => Number(!!b.deletedAt) - Number(!!a.deletedAt))) {
     const key: ChangeKey = { kind: "hop", routeId: h.routeId, fromZone: h.fromZone, toZone: h.toZone };
     settle(await withMapLock(clanId, async (tx): Promise<Outcome> => {
       const route = await tx.route.findUnique({ where: { id: h.routeId }, select: { clanId: true, deletedAt: true, createdBy: { select: { discordId: true } } } });
@@ -238,7 +243,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
         deletedAt: h.deletedAt ? new Date(h.deletedAt) : route.deletedAt,
       };
       if (!existing) {
-        if (h.baseUpdatedAt || !canWrite || (h.deletedAt && !canDelete)) { return { rejected: { key, reason: "stale", server: missingHop(h) } }; }
+        if (h.baseUpdatedAt || !canWrite || (h.deletedAt && !canDelete) || (!data.deletedAt && await full(tx, h.routeId))) { return { rejected: { key, reason: "stale", server: missingHop(h) } }; }
         const marked = data.status !== "ACTIVE" || !!data.statusNote;
         const createdHop = await tx.routeHop.create({ data: { ...natural, ...data, ...(marked ? { statusSetById: userId, statusSetAt: new Date() } : {}) }, include: { fromZone: { select: { name: true } }, toZone: { select: { name: true } } } });
         if (data.statusNote) await logHopNote(tx, createdHop.id, data.status, data.statusNote);
@@ -252,6 +257,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && trashOnly) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
         return { rejected: { key, reason: "stale", server: hopRow(existing) } };
       }
+      if (existing.deletedAt && !data.deletedAt && await full(tx, h.routeId)) { return { rejected: { key, reason: "stale", server: hopRow(existing) } }; }
       // El estado y su nota son de quien los tocó por última vez, aunque solo cambie el texto.
       const statusChanged = (h.status !== undefined && h.status !== existing.status) || data.statusNote !== existing.statusNote;
       const [updatedHop] = await tx.routeHop.updateManyAndReturn({
