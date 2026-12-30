@@ -45,7 +45,7 @@ export const it: Record<PublicKey, string> = {
   "zone.class": "Classe di zona",
   "zone.class.code": "Codice di gioco",
   "zone.hideout": "Qui si possono costruire nascondigli",
-  "zone.similar": "Zone simili (stesso grado, stesse risorse)",
+  "zone.similar": "Zone simili",
   "zone.exits.title": "Dove porta?",
   "zone.exits.body": "I portali delle Strade sono casuali e scadono: nessuna zona ha uscite fisse. Quando esci da Avalon, cerca la zona in cui arrivi per vedere la città reale più vicina e dove il tuo bottino si vende meglio.",
   "zone.cta.title": "Percorri questa strada con il tuo gruppo?",

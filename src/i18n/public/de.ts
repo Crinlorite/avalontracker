@@ -45,7 +45,7 @@ export const de: Record<PublicKey, string> = {
   "zone.class": "Zonenklasse",
   "zone.class.code": "Spielcode",
   "zone.hideout": "Hier können Unterschlüpfe gebaut werden",
-  "zone.similar": "Ähnliche Zonen (gleiche Stufe, gleiche Ressourcen)",
+  "zone.similar": "Ähnliche Zonen",
   "zone.exits.title": "Wohin führt sie?",
   "zone.exits.body": "Straßenportale sind zufällig und laufen ab, keine Zone hat feste Ausgänge. Wenn du aus Avalon kommst, schlag die Zone nach, in der du landest: Du siehst die nächste Königsstadt und wo sich deine Beute am besten verkauft.",
   "zone.cta.title": "Unterwegs auf dieser Straße mit deiner Gruppe?",

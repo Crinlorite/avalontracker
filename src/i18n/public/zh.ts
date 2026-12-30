@@ -45,7 +45,7 @@ export const zh: Record<PublicKey, string> = {
   "zone.class": "区域类型",
   "zone.class.code": "游戏代码",
   "zone.hideout": "此处可建造藏身地堡",
-  "zone.similar": "相似区域（同等阶、同资源）",
+  "zone.similar": "相似区域",
   "zone.exits.title": "通向哪里？",
   "zone.exits.body": "阿瓦隆之路的传送门是随机且会过期的，没有区域拥有固定出口。离开阿瓦隆后，查询你落脚的区域，即可看到最近的皇家城市以及在哪里卖出收获最划算。",
   "zone.cta.title": "和队伍一起走这条路？",

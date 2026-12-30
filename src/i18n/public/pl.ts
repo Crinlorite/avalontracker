@@ -45,7 +45,7 @@ export const pl: Record<PublicKey, string> = {
   "zone.class": "Klasa strefy",
   "zone.class.code": "Kod w grze",
   "zone.hideout": "Można tu budować kryjówki",
-  "zone.similar": "Podobne strefy (ten sam stopień, te same surowce)",
+  "zone.similar": "Podobne strefy",
   "zone.exits.title": "Dokąd prowadzi?",
   "zone.exits.body": "Portale Ścieżek są losowe i wygasają, więc żadna strefa nie ma stałych wyjść. Po wyjściu z Awalonu sprawdź strefę, w której wylądujesz: zobaczysz najbliższe królewskie miasto i gdzie najlepiej sprzedać zebrany łup.",
   "zone.cta.title": "Idziesz tą drogą z grupą?",

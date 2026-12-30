@@ -45,7 +45,7 @@ export const ko: Record<PublicKey, string> = {
   "zone.class": "구역 종류",
   "zone.class.code": "게임 코드",
   "zone.hideout": "여기에는 은신처를 지을 수 있습니다",
-  "zone.similar": "비슷한 구역 (같은 티어, 같은 자원)",
+  "zone.similar": "비슷한 구역",
   "zone.exits.title": "어디로 이어지나요?",
   "zone.exits.body": "길의 포탈은 무작위이고 만료되므로 고정된 출구가 있는 구역은 없습니다. 아발론에서 나오면 도착한 구역을 검색해 가장 가까운 왕실 도시와 전리품을 가장 비싸게 팔 곳을 확인하세요.",
   "zone.cta.title": "그룹과 함께 이 길을 가나요?",

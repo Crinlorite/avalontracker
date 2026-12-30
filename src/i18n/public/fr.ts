@@ -45,7 +45,7 @@ export const fr: Record<PublicKey, string> = {
   "zone.class": "Classe de zone",
   "zone.class.code": "Code du jeu",
   "zone.hideout": "On peut y construire des repaires",
-  "zone.similar": "Zones similaires (même tier, mêmes ressources)",
+  "zone.similar": "Zones similaires",
   "zone.exits.title": "Où mène-t-elle ?",
   "zone.exits.body": "Les portails des Routes sont aléatoires et expirent : aucune zone n'a de sortie fixe. En sortant d'Avalon, cherchez la zone où vous arrivez pour voir la cité royale la plus proche et où votre récolte se vend le mieux.",
   "zone.cta.title": "Vous parcourez cette route avec votre groupe ?",

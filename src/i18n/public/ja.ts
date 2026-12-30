@@ -45,7 +45,7 @@ export const ja: Record<PublicKey, string> = {
   "zone.class": "ゾーン種別",
   "zone.class.code": "ゲーム内コード",
   "zone.hideout": "ここには隠れ家を建てられます",
-  "zone.similar": "似たゾーン（同じティア、同じ資源）",
+  "zone.similar": "似たゾーン",
   "zone.exits.title": "どこへつながる？",
   "zone.exits.body": "道のポータルはランダムで期限切れになるため、固定の出口はありません。アバロンから出たら、着いたゾーンを調べて、最寄りの王都と、集めたものが一番高く売れる場所を確認しましょう。",
   "zone.cta.title": "この道をグループで進む？",

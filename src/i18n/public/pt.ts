@@ -45,7 +45,7 @@ export const pt: Record<PublicKey, string> = {
   "zone.class": "Classe da zona",
   "zone.class.code": "Código do jogo",
   "zone.hideout": "Aqui é possível construir esconderijos",
-  "zone.similar": "Zonas parecidas (mesmo grau, mesmos recursos)",
+  "zone.similar": "Zonas parecidas",
   "zone.exits.title": "Para onde leva?",
   "zone.exits.body": "Os portais das Estradas são aleatórios e expiram: nenhuma zona tem saídas fixas. Ao sair de Avalon, busque a zona em que você chegou para ver a cidade real mais próxima e onde sua coleta vende melhor.",
   "zone.cta.title": "Percorrendo esta estrada com seu grupo?",
