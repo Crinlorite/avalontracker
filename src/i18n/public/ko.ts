@@ -155,5 +155,6 @@ export const ko: Record<PublicKey, string> = {
   "exits.sell.hint": "가장 가까운 시장과 지금 가장 비싸게 사 주는 도시를 비교합니다.",
   "footer.terms": "이용약관",
   "footer.legal": "법적 고지",
+  "stores.lead": "모바일 앱도 있습니다: 계정 없이 오프라인으로 경로를 저장하세요.",
   "footer.trademark": "Albion Online은 Sandbox Interactive GmbH의 상표입니다. Avalon Tracker는 팬이 만든 도구로 공식과 무관합니다.",
 };

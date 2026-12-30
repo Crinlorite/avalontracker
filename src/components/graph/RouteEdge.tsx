@@ -46,21 +46,42 @@ export function RouteEdge(props: EdgeProps) {
     (e.target as HTMLElement).dispatchEvent(ev);
   }
 
+  const status = d.hop.status === "WATCHED" ? t("hop.watched") : d.hop.status === "COLLAPSED" ? t("hop.collapsed") : null;
+  const countdown = formatCountdown(secondsLeft(d.hop.expiresAt));
+  // El nombre dice de qué portal es: en el mapa solo se ve por dónde pasa la línea.
+  const name = `${d.hop.fromZone.name} → ${d.hop.toZone.name}, ${[countdown, `${d.hop.portalSize}p`, status].filter(Boolean).join(", ")}`;
+  const box = "rounded bg-slate-900/90 px-2 py-0.5 text-[10px] font-mono text-white border border-slate-700";
+  const face = (
+    <>
+      <span style={{ color }}>{countdown}</span>
+      <span className="mx-1 text-slate-500">·</span>
+      <span>{d.hop.portalSize}p</span>
+      {d.hop.status === "COLLAPSED" && <span className="ml-1 text-slate-400">✕</span>}
+      {d.hop.status === "WATCHED" && <span className="ml-1" title={t("hop.watched")}>👁</span>}
+    </>
+  );
+
   return (
     <>
       <BaseEdge path={path} style={{ stroke: color, strokeWidth: width, strokeDasharray: dash }} />
       <EdgeLabelRenderer>
         <div
           style={{ position: "absolute", transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, pointerEvents: "all" }}
-          className={`${d.readOnly ? "" : "cursor-pointer hover:border-slate-500 "}rounded bg-slate-900/90 px-2 py-0.5 text-[10px] font-mono text-white border border-slate-700`}
-          onClick={d.readOnly ? undefined : emitTimerClick}
-          onContextMenu={d.readOnly ? undefined : emitTimerContextMenu}
-          title={d.readOnly ? undefined : t("map.timerHint")}
         >
-          <span style={{ color }}>{formatCountdown(secondsLeft(d.hop.expiresAt))}</span>
-          <span className="mx-1 text-slate-500">·</span>
-          <span>{d.hop.portalSize}p</span>
-          {d.hop.status === "COLLAPSED" && <span className="ml-1 text-slate-400">✕</span>}
+          {d.readOnly ? (
+            <div className={box}><span className="sr-only">{name}</span><span aria-hidden>{face}</span></div>
+          ) : (
+            <button
+              type="button"
+              aria-label={`${t("editTime.title")}: ${name}`}
+              title={t("map.timerHint")}
+              className={`${box} block cursor-pointer hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-indigo-400`}
+              onClick={emitTimerClick}
+              onContextMenu={emitTimerContextMenu}
+            >
+              {face}
+            </button>
+          )}
         </div>
       </EdgeLabelRenderer>
     </>

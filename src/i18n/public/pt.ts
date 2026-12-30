@@ -155,5 +155,6 @@ export const pt: Record<PublicKey, string> = {
   "exits.sell.hint": "Compara o mercado mais próximo com a cidade que paga melhor agora.",
   "footer.terms": "Termos",
   "footer.legal": "Aviso legal",
+  "stores.lead": "Também no celular: salve suas rotas offline e sem conta.",
   "footer.trademark": "Albion Online é uma marca da Sandbox Interactive GmbH. Avalon Tracker é uma ferramenta de fãs, sem vínculo oficial.",
 };

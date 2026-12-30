@@ -155,5 +155,6 @@ export const zh: Record<PublicKey, string> = {
   "exits.sell.hint": "比较最近的市场与当前出价最高的城市。",
   "footer.terms": "服务条款",
   "footer.legal": "法律声明",
+  "stores.lead": "手机上也能用：无需账号，离线保存路线。",
   "footer.trademark": "Albion Online 是 Sandbox Interactive GmbH 的商标。Avalon Tracker 是粉丝制作的工具，与官方无关。",
 };

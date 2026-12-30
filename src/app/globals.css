@@ -1,1 +1,6 @@
 @import "tailwindcss";
+
+/* Safari del iPhone amplía la página al tocar un campo con letra de menos de 16 px. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+}

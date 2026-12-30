@@ -176,6 +176,7 @@ const en = {
   "exits.sell.hint": "Compares the nearest market with the city that pays best right now.",
   "footer.terms": "Terms",
   "footer.legal": "Legal notice",
+  "stores.lead": "Also on your phone: save routes offline, no account needed.",
   "footer.trademark": "Albion Online is a trademark of Sandbox Interactive GmbH. Avalon Tracker is a fan-made tool with no official affiliation.",
 } as const;
 
@@ -334,6 +335,7 @@ const es: Record<PublicKey, string> = {
   "exits.sell.hint": "Compara el mercado más cercano con la ciudad que mejor paga ahora mismo.",
   "footer.terms": "Términos",
   "footer.legal": "Aviso legal",
+  "stores.lead": "También en el móvil: guarda tus rutas sin conexión y sin cuenta.",
   "footer.trademark": "Albion Online es una marca de Sandbox Interactive GmbH. Avalon Tracker es una herramienta de fans, sin relación oficial.",
 };
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { publicT, publicPath, publicLangName, isBetaLang, PUBLIC_LANGS, type PublicLang } from "@/i18n/public";
 import { BrandMark } from "@/components/brand/BrandMark";
+import { StoreLinks } from "./StoreLinks";
 
 export const REPO_URL = "https://github.com/Crinlorite/avalontracker";
 
@@ -42,6 +43,7 @@ export function PublicShell({ lang, path, children }: { lang: PublicLang; path: 
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <StoreLinks lang={lang} className="mx-auto max-w-6xl border-t border-slate-800/80 px-4 pt-6" />
       <footer className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-4 pb-10 pt-6 text-xs text-slate-500">
         <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">
           <Link href="/legal/terms" className="hover:text-slate-300">{t("footer.terms")}</Link>

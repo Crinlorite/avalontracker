@@ -227,6 +227,7 @@ function AnchorPicker({
         <div className="mt-1 flex flex-wrap gap-2">
           <div className="min-w-[11rem] flex-1">
             <ZoneAutocomplete
+              label={t("settings.anchorNew")}
               value={zoneName}
               onChange={setZoneName}
               placeholder={t("settings.anchorPlaceholder")}

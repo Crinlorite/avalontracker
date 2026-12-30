@@ -215,7 +215,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                             {i === 0 && <span className="text-white">{h.fromZone.name}</span>}
                             <span className="text-slate-500">→</span>
                             <span className="text-white">{h.toZone.name}</span>
-                            <span className="rounded bg-slate-800 px-1 text-[10px] text-slate-300">{h.portalSize}</span>
+                            <span className="rounded bg-slate-800 px-1 text-[10px] text-slate-300">{h.portalSize}p</span>
                           </span>
                         ))}
                       </div>

@@ -11,6 +11,7 @@ import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { SIDE_PROJECTS, type SideProject } from "@/data/sideProjects";
 import type { Lang } from "@/i18n/translations";
 import { BrandMark } from "@/components/brand/BrandMark";
+import { StoreLinks } from "@/components/public/StoreLinks";
 import { publicT, publicPath, isPublicLang } from "@/i18n/public";
 
 export function LandingLoginDiscord() {
@@ -104,6 +105,7 @@ export function LandingLoginDiscord() {
           </div>
         </section>
         <Link href={pp("/exits")} className="mt-5 text-sm text-indigo-300 hover:text-indigo-200">{t("landing.exits")}</Link>
+        <StoreLinks lang={publicLang} className="mt-6" />
 
         {/* Captura real del producto */}
         <figure className="mt-12 w-full max-w-5xl">

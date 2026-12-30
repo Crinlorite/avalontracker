@@ -119,11 +119,11 @@ export function AppendHopModal({
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="text-xs text-slate-400">{t("routeForm.from")}</span>
-            <ZoneAutocomplete value={fromZone} onChange={setFromZone} />
+            <ZoneAutocomplete label={t("routeForm.from")} value={fromZone} onChange={setFromZone} />
           </label>
           <label className="block">
             <span className="text-xs text-slate-400">{t("routeForm.to")}</span>
-            <ZoneAutocomplete value={toZone} onChange={setToZone} />
+            <ZoneAutocomplete label={t("routeForm.to")} value={toZone} onChange={setToZone} />
           </label>
         </div>
 
@@ -145,12 +145,12 @@ export function AppendHopModal({
             <div className="mt-1 flex items-center gap-1">
               {/* Inputs sin spinners up/down — input crudo en horas/minutos. */}
               <input
-                type="text" inputMode="numeric" pattern="[0-9]*" value={hours}
+                type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`${t("routeForm.duration")} (h)`} value={hours}
                 onChange={(e) => setHours(Math.max(0, Math.min(24, Number(e.target.value.replace(/\D/g, "")) || 0)))}
                 className="w-14 rounded border border-slate-700 bg-slate-950 px-2 py-2 text-white"
               /> h
               <input
-                type="text" inputMode="numeric" pattern="[0-9]*" value={minutes}
+                type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`${t("routeForm.duration")} (min)`} value={minutes}
                 onChange={(e) => setMinutes(Math.max(0, Math.min(59, Number(e.target.value.replace(/\D/g, "")) || 0)))}
                 className="w-14 rounded border border-slate-700 bg-slate-950 px-2 py-2 text-white"
               /> m
