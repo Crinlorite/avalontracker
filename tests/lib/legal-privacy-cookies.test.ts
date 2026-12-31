@@ -25,7 +25,7 @@ describe("política de privacidad", () => {
 
     it(`${lang}: el responsable es la persona, con su contacto, y el resto de datos remite al aviso legal`, () => {
       expect(p).toContain("Cristobal Ruiz Lorite");
-      expect(p).toContain("mailto:avalon@crintech.pro");
+      expect(p).toContain("mailto:privacidad@crintech.pro"); expect(p).toContain("mailto:avalon@crintech.pro");
       expect(p).toContain('href="/legal/aviso-legal"');
     });
 

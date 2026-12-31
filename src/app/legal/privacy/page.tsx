@@ -28,7 +28,7 @@ function Spanish() {
         El responsable del tratamiento es <strong>Cristobal Ruiz Lorite</strong>, trabajador
         autónomo, que opera Avalon Tracker con el nombre comercial <strong>Crintech Studios</strong>.
         Para consultas sobre privacidad o datos personales, o para ejercer tus derechos, escribe a{" "}
-        <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. El resto de sus datos de
+        <a href="mailto:privacidad@crintech.pro">privacidad@crintech.pro</a>. El resto de sus datos de
         identificación están en el <Link href="/legal/aviso-legal">Aviso legal</Link>, y las
         condiciones de uso, en los <Link href="/legal/terms">Términos del servicio</Link>.
       </p>
@@ -251,7 +251,7 @@ function Spanish() {
       </ul>
       <p>
         Para ejercer cualquier derecho escribe a{" "}
-        <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. Respondemos en un plazo máximo
+        <a href="mailto:privacidad@crintech.pro">privacidad@crintech.pro</a>. Respondemos en un plazo máximo
         de 30 días. También puedes reclamar ante la AEPD (
         <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">
           www.aepd.es
@@ -342,7 +342,7 @@ function Spanish() {
       <h2>🧒 Menores</h2>
       <p>
         Avalon Tracker no está dirigido a menores de 14 años. Si crees que un menor de esa edad nos ha dado
-        datos, escríbenos a <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a> y los borraremos.
+        datos, escríbenos a <a href="mailto:privacidad@crintech.pro">privacidad@crintech.pro</a> y los borraremos.
       </p>
 
       <h2>🔄 Cambios en esta política</h2>
@@ -367,7 +367,7 @@ function English() {
         The data controller is <strong>Cristobal Ruiz Lorite</strong>, a self-employed individual who
         runs Avalon Tracker under the trade name <strong>Crintech Studios</strong>. For privacy or
         personal data questions, or to exercise your rights, contact{" "}
-        <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. The rest of the
+        <a href="mailto:privacidad@crintech.pro">privacidad@crintech.pro</a>. The rest of the
         controller&apos;s identification details are in the{" "}
         <Link href="/legal/aviso-legal">Legal notice</Link>, and the terms of use are in the{" "}
         <Link href="/legal/terms">Terms of service</Link>.
@@ -589,7 +589,7 @@ function English() {
         </li>
       </ul>
       <p>
-        To exercise any right, email <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. We
+        To exercise any right, email <a href="mailto:privacidad@crintech.pro">privacidad@crintech.pro</a>. We
         reply within 30 days. You may also lodge a complaint with the Spanish Data Protection Agency
         (
         <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">
@@ -680,7 +680,7 @@ function English() {
       <h2>🧒 Children</h2>
       <p>
         Avalon Tracker is not aimed at children under 14. If you think a child under that age has given us data,
-        write to <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a> and we will delete it.
+        write to <a href="mailto:privacidad@crintech.pro">privacidad@crintech.pro</a> and we will delete it.
       </p>
 
       <h2>🔄 Changes to this policy</h2>
