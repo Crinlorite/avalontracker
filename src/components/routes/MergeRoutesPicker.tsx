@@ -3,6 +3,7 @@ import { useState } from "react";
 import { MergeRoutesModal } from "./MergeRoutesModal";
 import type { RouteView } from "@/hooks/useClanRoutes";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 
 // Variante "desde cero" del MergeRoutesModal: elige primero la ruta destino,
 // luego el modal normal de merge con candidatos filtrados. Útil en el grafo
@@ -20,6 +21,7 @@ export function MergeRoutesPicker({
 }) {
   const [targetId, setTargetId] = useState<string>("");
   const { t } = useLanguage();
+  const { titleId, dialog } = useDialog<HTMLDivElement>();
   const target = routes.find((r) => r.id === targetId) ?? null;
 
   function chainLabel(r: RouteView): string {
@@ -42,12 +44,12 @@ export function MergeRoutesPicker({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto" onClick={onClose}>
-      <div
+      <div {...dialog}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
+        className="outline-none w-full max-w-lg my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
       >
         <div>
-          <h2 className="text-xl font-bold text-white">{t("merge.title")}</h2>
+          <h2 id={titleId} className="text-xl font-bold text-white">{t("merge.title")}</h2>
           <p className="mt-1 text-xs text-slate-400">
             {t("merge.pickIntro")}
           </p>

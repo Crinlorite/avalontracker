@@ -27,7 +27,7 @@ const at = (min: number) => new Date(NOW.getTime() + min * 60_000).toISOString()
 it("el panel de una zona suma minutos a la hora que tenga el servidor, no a la que se ve", async () => {
   const { HopInlineToolbar } = await import("@/components/graph/HopInlineToolbar");
   const fetchMock = vi.fn(async () => new Response("{}")); vi.stubGlobal("fetch", fetchMock);
-  renderToStaticMarkup(createElement(HopInlineToolbar, { clanId: "c1", routeId: "r1", hop: { id: 5, expiresAt: at(60) } as never, myRole: "EDITOR" }));
+  renderToStaticMarkup(createElement(HopInlineToolbar, { clanId: "c1", routeId: "r1", hop: { id: 5, expiresAt: at(60), fromZone: { name: "A" }, toZone: { name: "B" } } as never, myRole: "EDITOR" }));
   (find("button", (p) => p.children === "+30m").onClick as () => void)();
   const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
   expect(JSON.parse(init.body as string)).toEqual({ addMinutes: 30 });

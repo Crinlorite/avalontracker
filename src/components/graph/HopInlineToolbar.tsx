@@ -57,7 +57,7 @@ export function HopInlineToolbar({
       <button disabled={busy} onClick={() => patch({ status: "COLLAPSED" })} className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800">✕ {t("hop.collapsed")}</button>
       <button disabled={busy} onClick={() => patch({ status: "ACTIVE", statusNote: null })} className="rounded px-2 py-1 text-xs text-green-300 hover:bg-slate-800">✓ {t("hop.active")}</button>
       {canDelete(myRole) && (
-        <button disabled={busy} onClick={del} className="rounded px-2 py-1 text-xs text-red-400 hover:bg-slate-800">🗑</button>
+        <button disabled={busy} onClick={del} aria-label={`${t("common.delete")}: ${hop.fromZone.name} → ${hop.toZone.name}`} className="rounded px-2 py-1 text-xs text-red-400 hover:bg-slate-800">🗑</button>
       )}
     </div>
   );

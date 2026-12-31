@@ -32,7 +32,7 @@ export function useSidebarToggle(): Ctx {
 // inline. Solo visible en mobile (md:hidden) — en desktop el sidebar
 // siempre está abierto y no necesita botón.
 export function HamburgerButton({ className = "" }: { className?: string }) {
-  const { setOpen } = useSidebarToggle();
+  const { open, setOpen } = useSidebarToggle();
   const { t } = useLanguage();
   return (
     <button
@@ -40,6 +40,7 @@ export function HamburgerButton({ className = "" }: { className?: string }) {
       onClick={() => setOpen(true)}
       className={`rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white hover:bg-slate-800 md:hidden ${className}`}
       aria-label={t("common.menu")}
+      aria-expanded={open}
     >
       ☰
     </button>

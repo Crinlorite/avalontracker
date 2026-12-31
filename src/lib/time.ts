@@ -15,6 +15,11 @@ export function nextToClose<H extends { status: string; expiresAt: string }>(hop
   return hops.filter((h) => h.status === "ACTIVE" && closes(h) > now).sort((a, b) => closes(a) - closes(b))[0];
 }
 
+// Por este portal ya no se pasa: se marcó como cerrado o se le acabó el tiempo.
+export function isShut(h: { status: string; expiresAt: string }, now = Date.now()): boolean {
+  return h.status === "COLLAPSED" || h.status === "EXPIRED" || new Date(h.expiresAt).getTime() <= now;
+}
+
 export function colorForMinutes(m: number): string {
   if (m > 60) return "#22c55e";
   if (m > 30) return "#f97316";

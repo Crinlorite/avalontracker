@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { mutate as globalMutate } from "swr";
 import type { RouteView } from "@/hooks/useClanRoutes";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 type Position = "append" | "prepend";
@@ -26,6 +27,7 @@ export function MergeRoutesModal({
   const [allowBrokenChain, setAllowBrokenChain] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const { t, lang } = useLanguage();
+  const { titleId, dialog } = useDialog<HTMLFormElement>();
 
   const targetSortedHops = useMemo(
     () => [...targetRoute.hops].sort((a, b) => a.order - b.order),
@@ -83,13 +85,13 @@ export function MergeRoutesModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto" onClick={onClose}>
-      <form
+      <form {...dialog}
         onSubmit={(e) => { e.preventDefault(); submit(); }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
+        className="outline-none w-full max-w-2xl my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
       >
         <div>
-          <h2 className="text-xl font-bold text-white">{t("merge.title")}</h2>
+          <h2 id={titleId} className="text-xl font-bold text-white">{t("merge.title")}</h2>
           <p className="mt-1 text-xs text-slate-400">
             {t("merge.intro")}
           </p>

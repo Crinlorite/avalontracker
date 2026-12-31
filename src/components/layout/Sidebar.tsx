@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
@@ -26,6 +27,13 @@ export function Sidebar() {
   const { data: clans = [] } = useSWR<ClanEntry[]>("/api/me/clans");
   const { t } = useLanguage();
 
+  useEffect(() => {
+    if (!open) return;
+    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [open, setOpen]);
+
   const avatar = session?.user?.image;
   const isGuest = session?.user?.isGuest === true;
   const name = isGuest ? t("guest.name") : (session?.user?.name ?? t("dashboard.greetingFallback"));
@@ -39,7 +47,8 @@ export function Sidebar() {
           definida se quedaba en el natural-flow position y el bg
           se pintaba off-viewport — el contenido entraba con el
           transform pero el background no. */}
-      <aside className={`${open ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-950 p-4 transition-transform md:translate-x-0`}>
+      {/* invisible: escondido solo con el desplazamiento, sus enlaces se seguían recorriendo con el teclado y el lector. */}
+      <aside className={`${open ? "translate-x-0" : "-translate-x-full invisible md:visible"} fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-950 p-4 motion-safe:transition-[transform,visibility] md:translate-x-0`}>
         <div className="mb-6 flex items-center gap-2">
           <BrandMark size={28} />
           <span className="font-bold text-white">Avalon Tracker</span>

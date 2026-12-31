@@ -409,14 +409,14 @@ function HopArrow({
         <span style={{ color: "#94a3b8", marginRight: 4 }}>{t("shareCard.closes")}</span>
         {showLocalAndUtc ? (
           <>
-            <span style={{ fontWeight: 700 }}>{closeLocal}</span>
-            <span style={{ color: "#64748b", margin: "0 6px", fontSize: 10 }}>
+            <span style={{ fontWeight: 700, color: "#cbd5e1" }}>{closeLocal}</span>
+            <span style={{ color: "#94a3b8", margin: "0 6px", fontSize: 10 }}>
               ({closeUtc} UTC)
             </span>
           </>
         ) : (
           <>
-            <span style={{ fontWeight: 700 }}>{closeUtc}</span>
+            <span style={{ fontWeight: 700, color: "#cbd5e1" }}>{closeUtc}</span>
             <span style={{ color: "#94a3b8", marginLeft: 3 }}>UTC</span>
           </>
         )}

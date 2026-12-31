@@ -1,7 +1,7 @@
 "use client";
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
-import { secondsLeft, formatCountdown, colorForMinutes, minutesLeft, nextToClose } from "@/lib/time";
+import { secondsLeft, formatCountdown, colorForMinutes, minutesLeft, nextToClose, isShut } from "@/lib/time";
 import type { RouteView } from "@/hooks/useClanRoutes";
 import type { AppRole } from "@/generated/prisma/client";
 import { canCreate, canDelete } from "@/lib/role-ui";
@@ -24,6 +24,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
   const [pushingId, setPushingId] = useState<string | null>(null);
   const [pushTarget, setPushTarget] = useState<RouteView | null>(null);
   const [headerDraft, setHeaderDraft] = useState("");
+  const pushTitleId = useId();
   const [imageRoute, setImageRoute] = useState<RouteView | null>(null);
   const [copyingId, setCopyingId] = useState<string | null>(null);
   const shareCardRef = useRef<HTMLDivElement>(null);
@@ -212,10 +213,12 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                       <div className="flex flex-col gap-0.5 text-sm md:flex-row md:flex-wrap md:items-center md:gap-1">
                         {r.hops.map((h, i) => (
                           <span key={h.id} className="flex items-center gap-1">
-                            {i === 0 && <span className="text-white">{h.fromZone.name}</span>}
+                            {i > 0 && h.fromZone.id !== r.hops[i - 1].toZone.id && <span className="text-slate-400">·</span>}
+                            {(i === 0 || h.fromZone.id !== r.hops[i - 1].toZone.id) && <span className="text-white">{h.fromZone.name}</span>}
                             <span className="text-slate-500">→</span>
-                            <span className="text-white">{h.toZone.name}</span>
+                            <span className={isShut(h) ? "text-slate-400 line-through" : "text-white"}>{h.toZone.name}</span>
                             <span className="rounded bg-slate-800 px-1 text-[10px] text-slate-300">{h.portalSize}p</span>
+                            {isShut(h) && <span className="text-xs text-red-300">{t("hop.collapsed")}</span>}
                           </span>
                         ))}
                       </div>
@@ -320,9 +323,10 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => { e.preventDefault(); confirmPush(); }}
+            role="dialog" aria-modal="true" aria-labelledby={pushTitleId}
             className="w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
           >
-            <h2 className="text-lg font-bold text-white">{t("push.title")}</h2>
+            <h2 id={pushTitleId} className="text-lg font-bold text-white">{t("push.title")}</h2>
             <p className="text-xs text-slate-400">
               {t("push.help")}
             </p>

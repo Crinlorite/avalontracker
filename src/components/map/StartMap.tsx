@@ -58,7 +58,7 @@ export function StartMap({ signedIn, fromZone }: { signedIn: boolean; fromZone?:
           {busy ? t("map.start.creating") : t("map.start.cta")}
         </button>
         {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
-        <p className="mt-4 text-xs text-slate-500">
+        <p className="mt-4 text-xs text-slate-400">
           {pre}<Link href="/legal/terms" className="underline hover:text-slate-300">{t("map.start.termsLink")}</Link>{mid}<Link href="/legal/privacy" className="underline hover:text-slate-300">{t("map.start.privacy")}</Link>{post}
         </p>
       </div>

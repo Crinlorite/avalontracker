@@ -5,6 +5,7 @@ import { mutate as globalMutate } from "swr";
 import { ZoneAutocomplete } from "@/components/zones/ZoneAutocomplete";
 import type { RouteView } from "@/hooks/useClanRoutes";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 type PortalSize = 7 | 20;
@@ -16,6 +17,7 @@ export function AppendHopModal({
   defaultFromZone?: string;
 }) {
   const { t, lang } = useLanguage();
+  const { titleId, dialog } = useDialog<HTMLFormElement>();
   const sortedHops = [...route.hops].sort((a, b) => a.order - b.order);
   const lastHop = sortedHops[sortedHops.length - 1];
   // Todos los nodos del grafo de esta ruta (zonas visitadas).
@@ -94,12 +96,12 @@ export function AppendHopModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto">
-      <form
+      <form {...dialog}
         onSubmit={submit}
-        className="w-full max-w-lg my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
+        className="outline-none w-full max-w-lg my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
       >
         <div>
-          <h2 className="text-xl font-bold text-white">{t("routeForm.addHop")}</h2>
+          <h2 id={titleId} className="text-xl font-bold text-white">{t("routeForm.addHop")}</h2>
           <p className="mt-1 text-xs text-slate-400">
             {t("routeForm.currentRoute")} {sortedHops.map((h, i) => (
               <span key={h.id}>

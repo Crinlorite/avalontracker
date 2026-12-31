@@ -37,26 +37,26 @@ export function ZoneSidePanel({
           <h2 className="text-lg font-bold text-white">{zoneName}</h2>
           {zone && <ZoneBadges zone={zone} />}
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-white">✕</button>
+        <button onClick={onClose} aria-label={t("common.close")} className="text-slate-400 hover:text-white">✕</button>
       </div>
 
       {(zone?.type === "AVALON" || zone?.type === "ROYAL") && (
         <section className="mb-4 rounded border border-slate-800 bg-slate-900 p-3">
           <h3 className="mb-2 text-xs uppercase text-slate-400">{t("zonePanel.pathfinding")}</h3>
-          {routingLoading && <div className="text-sm text-slate-500">{t("zonePanel.calculating")}</div>}
+          {routingLoading && <div className="text-sm text-slate-400">{t("zonePanel.calculating")}</div>}
           {!routingLoading && routing && (
             <div className="space-y-1 text-sm">
               {routing.nearestCapital ? (
                 <div>{t("zonePanel.city")} <span className="font-semibold text-white">{routing.nearestCapital.zone.name}</span> <span className="text-slate-400">{t("zonePanel.hops", { count: routing.nearestCapital.hops })}</span></div>
-              ) : <div className="text-slate-500">{t("zonePanel.noCity")}</div>}
+              ) : <div className="text-slate-400">{t("zonePanel.noCity")}</div>}
               {zone?.type === "AVALON" && (
                 routing.nearestRoyal ? (
                   <div>{t("zonePanel.royal")} <span className="font-semibold text-white">{routing.nearestRoyal.zone.name}</span> <span className="text-slate-400">{t("zonePanel.hops", { count: routing.nearestRoyal.hops })}</span></div>
-                ) : <div className="text-slate-500">{t("zonePanel.noRoyal")}</div>
+                ) : <div className="text-slate-400">{t("zonePanel.noRoyal")}</div>
               )}
               {routing.nearestRest ? (
                 <div>{t("zonePanel.rest")} <span className="font-semibold text-white">{routing.nearestRest.zone.name}</span> <span className="text-slate-400">{t("zonePanel.hops", { count: routing.nearestRest.hops })}</span></div>
-              ) : <div className="text-slate-500">{t("zonePanel.noRest")}</div>}
+              ) : <div className="text-slate-400">{t("zonePanel.noRest")}</div>}
             </div>
           )}
         </section>
@@ -65,7 +65,7 @@ export function ZoneSidePanel({
       <section className="mb-4 flex-1 overflow-y-auto">
         <h3 className="mb-2 text-xs uppercase text-slate-400">{t("zonePanel.routes", { count: routesHere.length })}</h3>
         {routesHere.length === 0 ? (
-          <div className="text-sm text-slate-500">{t("zonePanel.none")}</div>
+          <div className="text-sm text-slate-400">{t("zonePanel.none")}</div>
         ) : (
           <ul className="space-y-2">
             {routesHere.map((r) => (
@@ -74,12 +74,12 @@ export function ZoneSidePanel({
                   {r.hops.map((h, i) => (
                     <span key={h.id}>
                       {i === 0 && h.fromZone.name}
-                      <span className="text-slate-500"> → </span>
+                      <span className="text-slate-400"> → </span>
                       {h.toZone.name}
                     </span>
                   ))}
                 </div>
-                {r.notes && <div className="mt-1 italic text-slate-500">{r.notes}</div>}
+                {r.notes && <div className="mt-1 italic text-slate-400">{r.notes}</div>}
                 {canCreateHere && onBranchFromHere && (
                   <button
                     onClick={() => onBranchFromHere(r)}
@@ -93,7 +93,7 @@ export function ZoneSidePanel({
                   <ul className="mt-2 space-y-1">
                     {r.hops.filter((h) => h.fromZone.name === zoneName || h.toZone.name === zoneName).map((h) => (
                       <li key={`tb-${h.id}`} className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[10px] text-slate-500">{h.fromZone.name} → {h.toZone.name}</span>
+                        <span className="font-mono text-[10px] text-slate-400">{h.fromZone.name} → {h.toZone.name}</span>
                         <HopInlineToolbar clanId={clanId} routeId={r.id} hop={h} myRole={myRole} />
                       </li>
                     ))}

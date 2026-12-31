@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { BrandMark } from "@/components/brand/BrandMark";
+import { isShut } from "@/lib/time";
 
 type Hop = { fromZone: string; toZone: string; portalSize: number; expiresAt: string; status: string; statusNote?: string };
 
@@ -48,11 +49,13 @@ export function ImportRoute({ code, notes, hops, unsupported }: { code: string; 
         {unsupported ? <p className="mt-4 text-slate-300">{t("import.newer")}</p> : (<>
           {notes && <p className="mt-2 text-sm text-slate-400">{notes}</p>}
           <ol className="mt-4 divide-y divide-slate-800 rounded-lg border border-slate-800">
-            {hops.map((h, i) => { const left = remaining(h.expiresAt, now); return (
+            {hops.map((h, i) => { const left = isShut(h, now) ? null : remaining(h.expiresAt, now); return (
               <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                 <span className="text-white">{h.fromZone} → {h.toZone}</span>
                 <span className="rounded bg-slate-800 px-1.5 text-xs text-slate-300">{h.portalSize}p</span>
-                <span className={`ml-auto text-xs ${left ? "text-emerald-300" : "text-red-300"}`}>{left ? t("import.expiresIn", { time: left }) : t("import.expired")}</span>
+                {h.status === "WATCHED" && <span className="text-xs text-amber-300"><span aria-hidden="true">👁</span> {t("hop.watched")}</span>}
+                <span className={`ml-auto text-xs ${left ? "text-emerald-300" : "text-red-300"}`}>{left ? t("import.expiresIn", { time: left }) : t(h.status === "COLLAPSED" ? "hop.collapsed" : "import.expired")}</span>
+                {h.statusNote && <span className="w-full break-words text-xs text-slate-400">{h.statusNote}</span>}
               </li>); })}
           </ol>
           <div className="mt-5 flex flex-wrap gap-3">

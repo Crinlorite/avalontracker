@@ -1,3 +1,4 @@
+import { chainTitle } from "@/lib/chain-title";
 import { isDiscordWebhookUrl } from "@/lib/webhook-url";
 
 // Discord limita los attachments por mensaje a 25 MB en el plan free.
@@ -39,15 +40,17 @@ export async function sendRouteToDiscord(
         ? 0xef4444
         : 0x6b7280;
 
-  const zones = [route.hops[0].fromZone, ...route.hops.map((h) => h.toZone)];
-  const title = zones.join(" → ");
+  const title = chainTitle(route.hops);
 
   const fields = route.hops.map((hop, i) => {
     const expiresDate = new Date(hop.expiresAt);
     const discordTimestamp = Math.floor(expiresDate.getTime() / 1000);
     return {
       name: `Puerta ${i + 1}: ${hop.fromZone} → ${hop.toZone}`,
-      value: `Portal: **${hop.portalSize}p** | Expira: <t:${discordTimestamp}:R>`,
+      // Los mismos signos que la imagen. Por uno colapsado no se pasa: su hora solo confundiría.
+      value: hop.status === "COLLAPSED"
+        ? `❌ Portal: **${hop.portalSize}p**`
+        : `${hop.status === "WATCHED" ? "👁 " : ""}Portal: **${hop.portalSize}p** | Expira: <t:${discordTimestamp}:R>`,
       inline: false,
     };
   });

@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { mutate } from "swr";
 import { ZoneAutocomplete } from "@/components/zones/ZoneAutocomplete";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
 import { removeHopAt } from "@/lib/hop-form";
 
@@ -18,6 +19,7 @@ export function CreateRouteModal({
   defaultFromZone?: string;
 }) {
   const { t, lang } = useLanguage();
+  const { titleId, dialog } = useDialog<HTMLFormElement>();
   const [hops, setHops] = useState<HopInput[]>([newHop(defaultFromZone ?? "")]);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -87,8 +89,8 @@ export function CreateRouteModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto">
-      <form onSubmit={submit} className="w-full max-w-3xl my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6">
-        <h2 className="text-xl font-bold text-white">{t("routeForm.newTitle")}</h2>
+      <form onSubmit={submit} {...dialog} className="outline-none w-full max-w-3xl my-8 space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6">
+        <h2 id={titleId} className="text-xl font-bold text-white">{t("routeForm.newTitle")}</h2>
 
         <div className="space-y-3">
           {hops.map((h, i) => (

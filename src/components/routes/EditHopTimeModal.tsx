@@ -5,6 +5,7 @@ import { mutate as globalMutate } from "swr";
 import type { HopView } from "@/hooks/useClanRoutes";
 import { secondsLeft, formatCountdown } from "@/lib/time";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 // Modal para editar a mano el tiempo de un hop. Se abre desde el grafo
@@ -24,6 +25,7 @@ export function EditHopTimeModal({
   onClose: () => void;
 }) {
   const { t, lang } = useLanguage();
+  const { titleId, dialog } = useDialog<HTMLFormElement>();
   // currentRemainingMin: tiempo restante actual en minutos (usado como
   // valor inicial del input, así el usuario edita desde "lo que queda
   // ahora" como base).
@@ -78,12 +80,12 @@ export function EditHopTimeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <form
+      <form {...dialog}
         onSubmit={(e) => { e.preventDefault(); save(); }}
-        className="w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
+        className="outline-none w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
       >
         <div>
-          <h2 className="text-lg font-bold text-white">{t("editTime.title")}</h2>
+          <h2 id={titleId} className="text-lg font-bold text-white">{t("editTime.title")}</h2>
           <p className="mt-1 text-sm text-slate-400">
             <span className="text-white">{hop.fromZone.name}</span>
             <span className="mx-1 text-slate-500">→</span>
