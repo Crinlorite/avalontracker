@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-const UPDATED_ISO = "2026-12-30";
+const UPDATED_ISO = "2026-12-31";
 
 export default function PrivacyPolicyPage() {
   const { lang } = useLanguage();
@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
 
 function Spanish() {
   return (
-    <LegalPage title="Política de Privacidad" updated="Actualizado: 30/12/2026">
+    <LegalPage title="Política de Privacidad" updated="Actualizado: 31/12/2026">
       <h2>👤 Responsable del tratamiento</h2>
       <p>
         El responsable del tratamiento es <strong>Cristobal Ruiz Lorite</strong>, trabajador
@@ -173,7 +173,8 @@ function Spanish() {
         <li>
           <strong>Mensajes del formulario de sugerencias</strong>: mientras haga falta para
           atenderte; puedes pedirnos que los borremos en{" "}
-          <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
+          <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. A los 30 días de cerrar tu aviso
+          borramos tu correo y tu usuario de Discord; en las copias de seguridad pueden seguir más tiempo.
         </li>
         <li>
           <strong>Historial de acciones</strong>: mientras exista el mapa; al borrarse el mapa se borra
@@ -321,7 +322,7 @@ function Spanish() {
 
 function English() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-30">
+    <LegalPage title="Privacy Policy" updated="Last updated: 2026-12-31">
       <h2>👤 Data controller</h2>
       <p>
         The data controller is <strong>Cristobal Ruiz Lorite</strong>, a self-employed individual who
@@ -472,7 +473,8 @@ function English() {
         </li>
         <li>
           <strong>Feedback form messages</strong>: for as long as needed to help you; you can ask us
-          to delete them at <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
+          to delete them at <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. 30 days after we close
+          your ticket we delete your email and your Discord username; they may stay in backups for longer.
         </li>
         <li>
           <strong>Action log</strong>: while the map exists; when a map is deleted, its whole log goes too.
