@@ -17,7 +17,7 @@ interface HopInfo {
 
 interface RouteInfo {
   hops: HopInfo[];
-  createdBy: string;
+  createdBy: string | null; // null: no se dice quién la registró
   status: string;
 }
 
@@ -63,11 +63,7 @@ export async function sendRouteToDiscord(
     };
   });
 
-  fields.push({
-    name: "Registrado por",
-    value: route.createdBy,
-    inline: true,
-  });
+  if (route.createdBy) fields.push({ name: "Registrado por", value: route.createdBy, inline: true });
 
   // Link a la web al final del embed: el usuario quiere que cada
   // mensaje promocione Avalon Tracker para nuevos miembros del clan.

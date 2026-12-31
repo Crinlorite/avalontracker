@@ -60,6 +60,35 @@ describe("mapa personal compartido por enlace", () => {
     expect(asOwner).toContain(guest.discordUsername); expect(asOwner).toContain(guest.discordAvatar!);
   });
 
+  it("abrir el enlace no entrega el nombre de nadie, tampoco el visible", async () => {
+    const { named, map } = await sharedMap();
+    await prisma.route.updateMany({ where: { clanId: map.id }, data: { createdById: named.id } });
+    const { loadActiveRoutes } = await import("@/lib/map-routes");
+    const { routes } = await loadActiveRoutes(map.id);
+    expect(routes.length).toBeGreaterThan(0); expect(JSON.stringify(routes)).not.toContain("Nombre elegido");
+  });
+
+  it("enviar a Discord: en un mapa personal solo va el nombre visible, y sin él no va ninguno", async () => {
+    const { owner, guest, map } = await sharedMap();
+    await prisma.clan.update({ where: { id: map.id }, data: { discordWebhookUrl: "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_abcd" } });
+    const route = await prisma.route.findFirstOrThrow({ where: { clanId: map.id, hops: { some: { deletedAt: null } } } });
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: unknown, init?: { body?: unknown }) => { sent.push(String(init?.body)); return new Response(null, { status: 204 }); }));
+    try {
+      const { POST } = await import("@/app/api/clans/[clanId]/routes/[routeId]/discord-push/route");
+      const push = async () => {
+        session.current = { user: { id: guest.id } };
+        const r = await POST(new Request("http://t/x", { method: "POST" }), { params: Promise.resolve({ clanId: map.id, routeId: route.id }) });
+        expect(r.ok, await r.clone().text()).toBe(true);
+        return sent.splice(0).join("\n");
+      };
+      const plain = await push();
+      expect(plain).toContain("Puerta 1"); expect(plain).not.toContain(owner.discordUsername); expect(plain).not.toContain(owner.globalNickname!); expect(plain).not.toContain("Registrado por");
+      await prisma.user.update({ where: { id: owner.id }, data: { displayName: "Capitana" } });
+      expect(await push()).toContain("Capitana");
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("un clan de Discord no cambia: los miembros se ven como siempre", async () => {
     const owner = await user(); const member = await user();
     const clan = await prisma.clan.create({ data: { name: `dc-${++seq}`, kind: "DISCORD", discordGuildId: String(BigInt("400000000000000000") + BigInt(seq)), discordGuildName: "G", createdById: owner.id } });

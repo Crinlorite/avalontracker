@@ -10,17 +10,16 @@ export async function loadActiveRoutes(clanId: string): Promise<{ routes: RouteV
     where: { clanId, status: "ACTIVE", deletedAt: null },
     include: {
       hops: { where: { deletedAt: null }, orderBy: { order: "asc" }, include: { fromZone: true, toZone: true } },
-      createdBy: { select: { displayName: true } },
     },
     orderBy: { updatedAt: "desc" },
     take: 200,
   });
-  // Un enlace de ver no debe identificar a nadie: solo el nombre visible que cada uno eligió. Se listan los campos uno
+  // Un enlace de ver no identifica a nadie: tampoco lleva el nombre visible del autor, que la página no enseña. Se listan los campos uno
   // a uno para que un dato interno nuevo (autor de una nota, quién desactivó…) no salga sin querer.
   const routes: RouteView[] = rows.map((r) => ({
     id: r.id, clanId: "", status: r.status, version: r.version, notes: r.notes,
     updatedAt: r.updatedAt.toISOString(), createdAt: r.createdAt.toISOString(),
-    createdBy: { id: "", discordUsername: "", displayName: r.createdBy.displayName, globalNickname: null, discordAvatar: null },
+    createdBy: { id: "", discordUsername: "", displayName: null, globalNickname: null, discordAvatar: null },
     hops: r.hops.map((h) => ({
       id: h.id, order: h.order, portalSize: h.portalSize, expiresAt: h.expiresAt.toISOString(),
       status: h.status, statusNote: h.statusNote, fromZone: h.fromZone, toZone: h.toZone,

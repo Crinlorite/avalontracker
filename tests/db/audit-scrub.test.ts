@@ -65,7 +65,7 @@ it("un enlace de ver no lleva identificadores internos de nadie", async () => {
   const m = await mapWithRoute();
   const { routes } = await loadActiveRoutes(m.clan.id);
   expect(routes).toHaveLength(1);
-  expect(routes[0]).toMatchObject({ id: m.route.id, notes: "nota", createdBy: { id: "", displayName: m.u.displayName }, hops: [{ portalSize: 7, statusNote: "gankers", fromZone: { name: "Casitos-Atinaum" } }] });
+  expect(routes[0]).toMatchObject({ id: m.route.id, notes: "nota", createdBy: { id: "", displayName: null }, hops: [{ portalSize: 7, statusNote: "gankers", fromZone: { name: "Casitos-Atinaum" } }] });
   expect(JSON.stringify(routes)).not.toContain(m.u.id);
   expect(JSON.stringify(routes)).not.toContain(m.clan.id);
 });

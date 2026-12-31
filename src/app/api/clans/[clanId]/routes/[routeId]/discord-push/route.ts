@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
+import { visibleName } from "@/lib/visible-person";
 import { sendRouteToDiscord, sendImageToDiscord } from "@/lib/discord";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 
@@ -94,7 +95,7 @@ export async function POST(req: Request, { params }: RouteParams) {
 
   const clan = await prisma.clan.findUnique({
     where: { id: clanId },
-    select: { discordWebhookUrl: true },
+    select: { discordWebhookUrl: true, kind: true },
   });
   if (!clan?.discordWebhookUrl) {
     return apiError("VALIDATION_ERROR", 400, "Este clan no tiene webhook Discord configurado", { reason: "NO_WEBHOOK" });
@@ -129,10 +130,8 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
   }
 
-  const createdByName =
-    route.createdBy.displayName ??
-    route.createdBy.globalNickname ??
-    route.createdBy.discordUsername;
+  // En un mapa personal, el envío lo puede hacer quien entró por un enlace: solo va el nombre visible que eligió el autor.
+  const createdByName = clan.kind === "DISCORD" ? visibleName(route.createdBy) : route.createdBy.displayName;
 
   try {
     // Mensaje 1: header (si lo hay) + embed con la cadena.

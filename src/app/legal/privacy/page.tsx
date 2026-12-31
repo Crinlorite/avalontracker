@@ -85,7 +85,7 @@ function Spanish() {
       <p>
         <strong>Qué ve quien tiene un enlace de tu mapa</strong>: sin cuenta, el nombre del mapa, sus rutas y sus notas. Los
         mapas creados con Discord hasta el 31/12/2026 llevan de serie el nombre de quien los creó; puedes cambiarlo en los
-        ajustes del mapa, en la web. Si además se une al mapa, ve quién participa, pero solo con el nombre visible que cada
+        ajustes del mapa, en la web. No ve quién hizo cada ruta. Si además se une al mapa, ve quién participa, pero solo con el nombre visible que cada
         uno eligió, no su cuenta de Discord. El dueño del mapa sí ve el usuario, el nombre y el avatar de Discord de quien se
         une. En los clanes de Discord, los miembros se ven entre sí con su usuario, su nombre y su avatar.
       </p>
@@ -192,8 +192,9 @@ function Spanish() {
           con tu cuenta.
         </li>
         <li>
-          <strong>Rutas</strong>: hasta que las borres o se borre su mapa. Si caducan todos los portales de una ruta
-          y alguien abre el mapa en la web, la ruta pasa sola a la papelera y se elimina a los 7 días.
+          <strong>Rutas</strong>: hasta que las borres o se borre su mapa. Que caduque una
+          ruta no la borra al momento: pasa sola a la papelera la próxima vez que un miembro abre el mapa en la web, y se
+          elimina 7 días después. Si nadie lo abre, sigue guardada.
         </li>
         <li>
           <strong>Rutas y saltos que borras</strong>: pasan 7 días en la papelera, donde se pueden
@@ -424,7 +425,7 @@ function English() {
       <p>
         <strong>What someone with a link to your map can see</strong>: without an account, the map&apos;s name, its routes and its
         notes. Maps created with Discord up to 2026-12-31 carry their creator&apos;s name by default; you can change it in the
-        map settings, on the website. If they also join the map, they see who takes part, but only with the display name each
+        map settings, on the website. They do not see who made each route. If they also join the map, they see who takes part, but only with the display name each
         person chose, not their Discord account. The map&apos;s owner does see the Discord username, name and avatar of anyone who
         joins. In Discord clans, members see each other&apos;s username, name and avatar.
       </p>
@@ -531,8 +532,9 @@ function English() {
           your account.
         </li>
         <li>
-          <strong>Routes</strong>: until you delete them or their map is deleted. If every portal of a route expires
-          and someone opens the map on the website, the route goes to the trash by itself and is removed after 7 days.
+          <strong>Routes</strong>: until you delete them or their map is deleted. An expired
+          route is not deleted right away: it goes to the trash by itself the next time a member opens the map on the website,
+          and is removed 7 days later. If nobody opens it, it stays stored.
         </li>
         <li>
           <strong>Routes and hops you delete</strong>: they stay in the trash for 7 days, where they
