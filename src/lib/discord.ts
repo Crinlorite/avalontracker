@@ -21,6 +21,14 @@ interface RouteInfo {
   status: string;
 }
 
+// Con un título de más de 256 caracteres, Discord rechaza el mensaje entero. Los portales van completos debajo.
+const MAX_TITLE = 256;
+function fitTitle(title: string): string {
+  if (title.length <= MAX_TITLE) return title;
+  const cut = title.slice(0, MAX_TITLE - 4);
+  return `${cut.slice(0, cut.lastIndexOf(" → "))} → …`;
+}
+
 export async function sendRouteToDiscord(
   webhookUrl: string,
   route: RouteInfo,
@@ -40,7 +48,7 @@ export async function sendRouteToDiscord(
         ? 0xef4444
         : 0x6b7280;
 
-  const title = chainTitle(route.hops);
+  const title = fitTitle(`🗺️ ${chainTitle(route.hops)}`);
 
   const fields = route.hops.map((hop, i) => {
     const expiresDate = new Date(hop.expiresAt);
@@ -65,7 +73,7 @@ export async function sendRouteToDiscord(
   // mensaje promocione Avalon Tracker para nuevos miembros del clan.
   // Discord renderiza `[texto](url)` como link subrayado nativo.
   const embed = {
-    title: `🗺️ ${title}`,
+    title,
     url: "https://avalontracker.app",
     color,
     fields,

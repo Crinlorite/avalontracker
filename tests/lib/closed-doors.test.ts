@@ -77,3 +77,11 @@ it("Discord: el título no une zonas sin portal", async () => {
   expect((await discord(["A", "B", 60], ["B", "C", 60])).title).toBe("🗺️ A → B → C");
   expect((await discord(["A", "B", 60], ["B", "C", 60], ["B", "D", 60])).title).toBe("🗺️ A → B → C · B → D");
 });
+
+it("Discord: un título que no cabe se corta entre zonas (con más de 256 caracteres rechaza el mensaje entero)", async () => {
+  const names = Array.from({ length: 14 }, (_, i) => `Casitos-Atinaum-${String(i).padStart(2, "0")}`);
+  const { title, fields } = await discord(...names.slice(1).map((n, i): Edge => [names[i], n, 60]));
+  expect(title.length).toBeLessThanOrEqual(256);
+  expect(title).toMatch(/Casitos-Atinaum-\d\d → …$/);
+  expect(fields.length).toBe(14);
+});
