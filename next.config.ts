@@ -3,8 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   images: {
+    // Solo lo que se pinta: avatares (el listado de miembros los pide a 64) e iconos de servidor.
     remotePatterns: [
-      { protocol: "https", hostname: "cdn.discordapp.com" },
+      { protocol: "https", hostname: "cdn.discordapp.com", port: "", pathname: "/avatars/*/*", search: "" },
+      { protocol: "https", hostname: "cdn.discordapp.com", port: "", pathname: "/avatars/*/*", search: "?size=64" },
+      { protocol: "https", hostname: "cdn.discordapp.com", port: "", pathname: "/embed/avatars/*", search: "" },
+      { protocol: "https", hostname: "cdn.discordapp.com", port: "", pathname: "/icons/*/*", search: "" },
     ],
   },
   async headers() {
