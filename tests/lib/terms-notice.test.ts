@@ -6,7 +6,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { translations, translate } from "@/i18n/translations";
 import { termsNoticeVisible, TERMS_NOTICE, TERMS, parseTerms } from "@/lib/legal-terms";
-import { TermsNoticeView } from "@/components/legal/TermsNotice";
+import { PrivacyNoticeView, TermsNoticeView } from "@/components/legal/TermsNotice";
+import { privacyNoticeVisible } from "@/lib/privacy-notice";
 import { PRIVATE_AREA_PREFIXES, hasSidebar } from "@/lib/private-area";
 
 it("el texto es el aprobado, en los dos idiomas", () => {
@@ -54,4 +55,14 @@ it("en las páginas con menú lateral la franja deja su hueco a la izquierda", (
   expect(renderToStaticMarkup(createElement(TermsNoticeView, { lang: "es", effective: "2026-12-16", onClose: () => {} }))).not.toContain("md:pl-[17rem]");
   const src = readFileSync(join(__dirname, "../../src/components/legal/TermsNotice.tsx"), "utf8").replace(/\s+/g, " ");
   expect(src).toContain("withSidebar={hasSidebar(pathname)}");
+});
+
+it("el aviso de la Política de privacidad: hasta su último día incluido, en los 11 idiomas y con enlace", () => {
+  const n = { until: "2027-01-31" };
+  expect(privacyNoticeVisible(n, new Date("2027-01-31T22:59:00Z"))).toBe(true);
+  expect(privacyNoticeVisible(n, new Date("2027-01-31T23:00:00Z"))).toBe(false); // 1-feb, 00:00 en Madrid
+  expect(privacyNoticeVisible(null, new Date("2027-01-01T00:00:00Z"))).toBe(false);
+  for (const [lang, d] of Object.entries(translations)) for (const k of ["privacy.notice", "privacy.noticeLink", "shareLinks.who", "members.anonymous"]) expect(d[k], `${lang} ${k}`).toBeTruthy();
+  const es = renderToStaticMarkup(createElement(PrivacyNoticeView, { lang: "es", onClose: () => {}, withSidebar: true }));
+  expect(es).toContain('href="/legal/privacy"'); expect(es).toContain("Cerrar"); expect(es).toContain("md:pl-[17rem]");
 });

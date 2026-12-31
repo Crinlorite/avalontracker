@@ -182,8 +182,8 @@ export default function FeedbackPage() {
           </div>
           <p className="mt-3 text-sm text-slate-400">
             {lang === "es"
-              ? (email ? "Te avisaremos por email cuando trabajemos en ello." : "Guarda este ID si quieres seguir el progreso.")
-              : (email ? "We will email you when we work on it." : "Save this ID if you want to track progress.")}
+              ? "Guarda este número por si nos escribes sobre tu aviso."
+              : "Save this number in case you write to us about your ticket."}
           </p>
           <button
             type="button"
@@ -324,8 +324,8 @@ export default function FeedbackPage() {
 
         <p className="text-xs text-slate-500">
           {lang === "es"
-            ? "Te avisaremos cuando tu ticket se resuelva (email o DM en Discord). Si no dejas nada, queda anónimo."
-            : "We'll notify you when your ticket is resolved (email or Discord DM). Leave blank to stay anonymous."}
+            ? "Si dejas tu correo o tu usuario de Discord, podremos escribirte sobre tu aviso. Si no dejas nada, no podremos responderte."
+            : "If you leave your email or your Discord username, we can write to you about your ticket. If you leave nothing, we can't reply."}
         </p>
 
         {/* Honeypot */}

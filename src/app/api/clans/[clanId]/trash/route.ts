@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
+import { hidesDiscord, visibleName, withoutDiscord } from "@/lib/visible-person";
 
 import { TRASH_TTL_MS as TTL_MS, isMovedHop } from "@/lib/trash";
 import { ERASED_ROUTE } from "@/lib/account-deletion/ghost";
@@ -25,8 +26,10 @@ export async function GET(_req: Request, { params }: RouteParams) {
   const session = await auth();
   if (!session?.user?.id) return apiError("UNAUTHORIZED", 401, "Inicia sesión");
   const { clanId } = await params;
+  let hide: boolean;
   try {
-    await requireRole(session.user.id, clanId, "VIEWER", "GET");
+    const { role } = await requireRole(session.user.id, clanId, "VIEWER", "GET");
+    hide = await hidesDiscord(clanId, role);
   } catch (e) {
     if (e instanceof PermissionError) return apiError(e.code, e.status, permissionErrorMessage(e), e.extra);
     return internalError(e);
@@ -50,6 +53,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
           notes: true,
           status: true,
           deletedAt: true,
+          createdById: true,
           createdBy: { select: { discordUsername: true, displayName: true, globalNickname: true } },
         },
       },
@@ -68,16 +72,15 @@ export async function GET(_req: Request, { params }: RouteParams) {
     remainingMs: number;
     hops: typeof hops;
   };
+  const viewerId = session.user.id;
   const eventsMap = new Map<string, Event>();
   for (const h of hops) {
     if (!h.deletedAt || isMovedHop(h.deletedAt, h.route.deletedAt)) continue;
     const key = `${h.routeId}|${h.deletedAt.toISOString()}`;
     if (!eventsMap.has(key)) {
       const expiresMs = h.deletedAt.getTime() + TTL_MS;
-      const createdBy =
-        h.route.createdBy.displayName ??
-        h.route.createdBy.globalNickname ??
-        h.route.createdBy.discordUsername;
+      const author = h.route.createdBy;
+      const createdBy = visibleName(hide && h.route.createdById !== viewerId ? withoutDiscord(author) : author);
       eventsMap.set(key, {
         routeId: h.routeId,
         routeNotes: h.route.notes,

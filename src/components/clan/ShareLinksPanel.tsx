@@ -40,6 +40,7 @@ export function ShareLinksPanel({ clanId }: { clanId: string }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-400">{t("shareLinks.help")}</p>
+      <p className="text-sm text-slate-400">{t("shareLinks.who")}</p>
       <div className="flex flex-wrap gap-2">
         <button disabled={busy} onClick={() => create("VIEWER")} className="rounded bg-slate-700 px-3 py-2 text-sm text-white hover:bg-slate-600 disabled:opacity-50">{t("shareLinks.newView")}</button>
         <button disabled={busy} onClick={() => create("EDITOR")} className="rounded bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-500 disabled:opacity-50">{t("shareLinks.newEdit")}</button>

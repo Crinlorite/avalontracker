@@ -224,7 +224,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                       </div>
                       {r.notes && <div className="mt-1 text-xs italic text-slate-500">{r.notes}</div>}
                     </td>
-                    <td className="px-3 py-3 text-slate-300">{r.createdBy.displayName ?? r.createdBy.globalNickname ?? r.createdBy.discordUsername}</td>
+                    <td className="px-3 py-3 text-slate-300">{(r.createdBy.displayName ?? r.createdBy.globalNickname ?? r.createdBy.discordUsername) || t("members.anonymous")}</td>
                     <td className="px-3 py-3">
                       {nextExpiry ? (
                         <span style={{ color: colorForMinutes(mins) }} className="font-mono">

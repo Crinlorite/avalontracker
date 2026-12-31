@@ -158,7 +158,7 @@ export default function TrashPage() {
                         })}
                       </span>
                       <span>
-                        {t("routes.col.createdBy")}: <span className="text-slate-300">{ev.createdBy}</span>
+                        {t("routes.col.createdBy")}: <span className="text-slate-300">{ev.createdBy || t("members.anonymous")}</span>
                       </span>
                       {isExpired && (
                         <span className="rounded bg-amber-900/40 px-2 py-0.5 text-amber-300">

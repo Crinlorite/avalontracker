@@ -15,16 +15,12 @@ export async function createPersonalMap(userId: string, anchorZone?: string): Pr
   const anchor = anchorZone
     ? await prisma.zone.findFirst({ where: { name: { equals: anchorZone, mode: "insensitive" } }, select: { id: true } })
     : null;
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { displayName: true, globalNickname: true, discordUsername: true, isGuest: true },
-  });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
   if (!user) return { error: "NO_USER" };
-  const who = user.isGuest ? "My" : `${(user.displayName ?? user.globalNickname ?? user.discordUsername).slice(0, 20)}'s`;
 
-  // El nombre de clan es único en toda la app: sufijo aleatorio corto.
+  // Sin el nombre de quien lo crea: lo ve cualquiera que abra un enlace del mapa. El nombre de clan es único en toda la app: sufijo aleatorio corto.
   for (let attempt = 0; attempt < 5; attempt++) {
-    const name = `${who} map · ${crypto.randomBytes(3).toString("hex")}`;
+    const name = `My map · ${crypto.randomBytes(3).toString("hex")}`;
     try {
       const clan = await prisma.$transaction(async (tx) => {
         const created = await tx.clan.create({ data: { name, kind: "PERSONAL", createdById: userId, anchorZoneId: anchor?.id ?? null } });

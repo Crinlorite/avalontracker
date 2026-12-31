@@ -41,14 +41,17 @@ function Spanish() {
         </li>
         <li>
           <strong>Email</strong> asociado a tu cuenta Discord (autorizado vía el scope{" "}
-          <code>email</code> de OAuth).
+          <code>email</code> de OAuth). Lo usamos solo para escribirte sobre tu cuenta, por ejemplo si pides su borrado.
+        </li>
+        <li>
+          <strong>Nombre visible</strong>, si eliges uno en tu perfil.
         </li>
         <li>
           <strong>Clanes</strong> en los que participas dentro de Avalon Tracker, y tu rol en cada uno.
         </li>
         <li>
           <strong>Rutas</strong> que creas o contribuyes en esos clanes (zonas Roads of Avalon,
-          portales, timers).
+          portales, timers), y las notas, los partes de seguridad y el webhook de Discord que se pongan en un mapa.
         </li>
         <li>
           <strong>Historial de acciones</strong> de cada mapa: quién creó, cambió, borró, restauró o
@@ -59,7 +62,7 @@ function Spanish() {
         <strong>Mapa sin cuenta (invitado)</strong>: si creas un mapa gratis sin entrar con Discord,
         abrimos una cuenta de invitado con un identificador propio, sin pedirte nombre ni correo. Se
         reconoce por la cookie de sesión de tu navegador o, en la app, por la credencial del móvil. Guarda los mapas y rutas que crees en
-        ella. Si luego entras con Discord, esos mapas pasan a tu cuenta y la de invitado se borra.
+        ella, y la fecha de su último uso. Si luego entras con Discord, esos mapas pasan a tu cuenta y la de invitado se borra.
       </p>
       <p>
         <strong>App móvil (iOS / Android)</strong>: funciona sin cuenta y guarda tus rutas en el
@@ -68,13 +71,23 @@ function Spanish() {
         De cada móvil vinculado guardamos un identificador, su nombre o modelo, la huella de su
         credencial (que solo sirve para la API de la app) y las fechas de alta, último uso y
         revocación, para que puedas reconocerlo y revocarlo desde tu perfil. Puedes desvincular el
-        móvil cuando quieras: las rutas se quedan en él y, si lo vuelves a vincular, pueden subirse a
+        móvil cuando quieras (con la versión 2.0.0, para que deje de figurar en tu cuenta, revócalo también desde tu perfil): las rutas se quedan en él y, si lo vuelves a vincular, pueden subirse a
         la cuenta que elijas. Si configuras un webhook de Discord, las rutas que decidas enviar van a ese canal de Discord. Los enlaces y códigos QR de una ruta llevan la ruta y sus notas dentro
         del propio enlace. Los enlaces de un mapa dan acceso a lo que hay en el servidor, para ver o
         para editar, y puedes revocarlos; lo que otra persona ya se haya descargado puede quedarse en
-        su móvil. Las fichas de zona piden los precios públicos de mercado (Albion Online Data Project)
+        su móvil. En Android, hasta la versión 2.0.0, el lector de códigos QR usa ML Kit, de Google: la imagen de la cámara se
+        procesa en tu móvil y no se envía, pero ML Kit manda a Google datos técnicos (modelo del móvil, versiones de Android y de la
+        app, un identificador de la instalación, rendimiento y errores), que Google usa para diagnóstico y estadísticas.
+        Las fichas de zona piden los precios públicos de mercado (Albion Online Data Project)
         a avalontracker.app: se envían la zona, el servidor del juego y el encantamiento, sin tu
         cuenta.
+      </p>
+      <p>
+        <strong>Qué ve quien tiene un enlace de tu mapa</strong>: sin cuenta, el nombre del mapa, sus rutas y sus notas. Los
+        mapas creados con Discord hasta el 31/12/2026 llevan de serie el nombre de quien los creó; puedes cambiarlo en los
+        ajustes del mapa, en la web. Si además se une al mapa, ve quién participa, pero solo con el nombre visible que cada
+        uno eligió, no su cuenta de Discord. El dueño del mapa sí ve el usuario, el nombre y el avatar de Discord de quien se
+        une. En los clanes de Discord, los miembros se ven entre sí con su usuario, su nombre y su avatar.
       </p>
       <p>
         <strong>Formulario de sugerencias</strong>: si nos escribes desde la página de{" "}
@@ -106,6 +119,15 @@ function Spanish() {
           también desde la app. Al cambiar una nota de ruta o de salto se apunta el texto nuevo con tu nombre, hasta que
           esa ruta o ese salto se elimina del todo (base legal: interés legítimo — seguridad y trazabilidad).
         </li>
+        <li>
+          <strong>Sugerencias</strong>: leer lo que nos escribes y contestarte (base legal: interés legítimo en atenderte y mejorar el servicio).
+        </li>
+        <li>
+          <strong>Propinas de Ko-fi</strong>: llevar las cuentas (base legal: obligación legal).
+        </li>
+        <li>
+          <strong>Dirección IP</strong>: frenar abusos (base legal: interés legítimo en la seguridad del servicio).
+        </li>
       </ul>
       <p>
         No usamos tus datos para publicidad, perfilado, ni los vendemos a terceros. No hay analytics
@@ -131,7 +153,8 @@ function Spanish() {
           la base de datos.
         </li>
         <li>
-          <strong>Cloudflare</strong> — DNS y CDN.
+          <strong>Cloudflare</strong> — protege y acelera la web. Todas las visitas pasan por su red, así que ve tu IP y los
+          datos técnicos de la conexión.
         </li>
         <li>
           <strong>Google Drive</strong> — guarda las copias de seguridad de la base de datos, cifradas
@@ -143,6 +166,12 @@ function Spanish() {
           llevar las cuentas y no lo unimos a tu cuenta de Avalon Tracker.
         </li>
       </ul>
+      <p>
+        <strong>Fuera de la Unión Europea</strong>: Discord, Cloudflare y Google son empresas de Estados Unidos, así que parte de
+        tus datos puede tratarse allí. Las tres declaran estar adheridas al Marco de Privacidad de Datos UE-EE. UU., al que la
+        Comisión Europea reconoce un nivel de protección adecuado. Ko-fi es una empresa del Reino Unido, país que también tiene
+        una decisión de adecuación de la Comisión Europea.
+      </p>
       <p>
         <strong>No cedemos datos a anunciantes, brokers, ni terceros ajenos al funcionamiento del
         servicio.</strong>
@@ -163,18 +192,19 @@ function Spanish() {
           con tu cuenta.
         </li>
         <li>
-          <strong>Rutas</strong>: mientras exista el mapa al que pertenecen o hasta que las borres. Que un
-          portal caduque no siempre borra su ruta.
+          <strong>Rutas</strong>: hasta que las borres o se borre su mapa. Si caducan todos los portales de una ruta
+          y alguien abre el mapa en la web, la ruta pasa sola a la papelera y se elimina a los 7 días.
         </li>
         <li>
           <strong>Rutas y saltos que borras</strong>: pasan 7 días en la papelera, donde se pueden
           recuperar, y después se eliminan del todo de la base de datos.
         </li>
         <li>
-          <strong>Mensajes del formulario de sugerencias</strong>: mientras haga falta para
-          atenderte; puedes pedirnos que los borremos en{" "}
-          <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. A los 30 días de cerrar tu aviso
-          borramos tu correo y tu usuario de Discord; en las copias de seguridad pueden seguir más tiempo.
+          <strong>Mensajes del formulario de sugerencias</strong>: a los 30 días de cerrar tu aviso
+          borramos tu correo y tu usuario de Discord; en las copias de seguridad pueden seguir más tiempo. Lo que
+          escribiste y los datos técnicos (idioma, versión y navegador) los conservamos después, sin esos datos de
+          contacto, mientras sirvan para consultar fallos ya tratados. Puedes pedirnos que los borremos en{" "}
+          <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
         </li>
         <li>
           <strong>Historial de acciones</strong>: mientras exista el mapa; al borrarse el mapa se borra
@@ -212,8 +242,11 @@ function Spanish() {
           <strong>Oposición</strong>: oponerte a usos específicos de tus datos.
         </li>
         <li>
-          <strong>Retirar consentimiento</strong>: desconectar tu cuenta Discord (logout) y pedir
-          borrado.
+          <strong>Limitación</strong>: pedir que dejemos de usar tus datos mientras se resuelve una reclamación.
+        </li>
+        <li>
+          <strong>Retirar consentimiento</strong>: pide el borrado de tu cuenta y quita el permiso de Avalon Tracker en
+          Discord (Ajustes de usuario → Aplicaciones autorizadas). Cerrar sesión solo te saca de este navegador: no borra datos.
         </li>
       </ul>
       <p>
@@ -292,8 +325,9 @@ function Spanish() {
 
       <h2>🍪 Cookies</h2>
       <p>
-        Solo usamos cookies técnicas: la de sesión (NextAuth), que te mantiene dentro, y otras de vida
-        corta durante el login con Discord o al guardar con Discord los mapas de invitado. Ver detalle
+        Solo usamos cookies técnicas: la de sesión (NextAuth), que te mantiene dentro; dos del sistema de
+        acceso, que se ponen al abrir la web, y otras de vida corta al entrar con Discord o al guardar con Discord los
+        mapas de invitado. Ver detalle
         en{" "}
         <Link href="/legal/cookies">Política de cookies</Link>.
       </p>
@@ -305,11 +339,16 @@ function Spanish() {
         razonables contra accesos no autorizados.
       </p>
 
+      <h2>🧒 Menores</h2>
+      <p>
+        Avalon Tracker no está dirigido a menores de 14 años. Si crees que un menor de esa edad nos ha dado
+        datos, escríbenos a <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a> y los borraremos.
+      </p>
+
       <h2>🔄 Cambios en esta política</h2>
       <p>
-        Si cambiamos esta política publicaremos la nueva versión aquí con una fecha de actualización
-        visible en la parte superior. Los cambios materiales se comunicarán también en el dashboard
-        al usuario. Si sigues usando el servicio después del cambio, aceptas la nueva versión.
+        Si cambiamos esta política, publicaremos la nueva versión aquí, con su fecha arriba. Si el cambio es
+        importante, lo anunciaremos también con un aviso visible en la web.
       </p>
 
       <h2>📬 Contacto</h2>
@@ -342,14 +381,17 @@ function English() {
         </li>
         <li>
           <strong>Email</strong> tied to your Discord account (granted via the OAuth{" "}
-          <code>email</code> scope).
+          <code>email</code> scope). We only use it to write to you about your account, for example if you ask for its deletion.
+        </li>
+        <li>
+          <strong>Display name</strong>, if you choose one in your profile.
         </li>
         <li>
           <strong>Clans</strong> you belong to within Avalon Tracker, and your role in each.
         </li>
         <li>
           <strong>Routes</strong> you create or contribute to in those clans (Roads of Avalon zones,
-          portals, timers).
+          portals, timers), and the notes, safety reports and Discord webhook added to a map.
         </li>
         <li>
           <strong>Action log</strong> of each map: who created, changed, deleted, restored or shared
@@ -359,7 +401,7 @@ function English() {
       <p>
         <strong>Map without an account (guest)</strong>: if you create a free map without signing in
         with Discord, we open a guest account with its own identifier, without asking for your name or email. It is
-        recognised by your browser&apos;s session cookie or, in the app, by the phone&apos;s credential. It holds the maps and routes you create. If you
+        recognised by your browser&apos;s session cookie or, in the app, by the phone&apos;s credential. It holds the maps and routes you create, and the date it was last used. If you
         later sign in with Discord, those maps move to your account and the guest account is deleted.
       </p>
       <p>
@@ -369,13 +411,22 @@ function English() {
         statuses. For each linked phone we store an identifier, its name or model, the fingerprint of
         its credential (which only works for the app API) and the dates it was linked, last used and
         revoked, so you can recognise and revoke it from your profile. You can unlink the phone at any
-        time: your routes stay on it and, if you link it again, they may be uploaded to the account you
+        time (with version 2.0.0, to stop it being listed in your account, revoke it from your profile too): your routes stay on it and, if you link it again, they may be uploaded to the account you
         choose. If you set up a Discord
         webhook, the routes you choose to send go to that Discord channel. Links and QR codes for a route carry the route and its notes inside
         the link. Links for a map give access to what is on the server, to view or to edit, and you can
-        revoke them; whatever someone else has already downloaded may stay on their phone. Zone pages
+        revoke them; whatever someone else has already downloaded may stay on their phone. On Android, up to version 2.0.0, the QR code reader uses Google&apos;s ML Kit: the camera image is
+        processed on your phone and is not sent, but ML Kit sends Google technical data (phone model, Android and app versions,
+        an installation identifier, performance and errors), which Google uses for diagnostics and statistics. Zone pages
         fetch public market prices (Albion Online Data Project) from avalontracker.app: the zone, the
         game server and the enchantment are sent, without your account.
+      </p>
+      <p>
+        <strong>What someone with a link to your map can see</strong>: without an account, the map&apos;s name, its routes and its
+        notes. Maps created with Discord up to 2026-12-31 carry their creator&apos;s name by default; you can change it in the
+        map settings, on the website. If they also join the map, they see who takes part, but only with the display name each
+        person chose, not their Discord account. The map&apos;s owner does see the Discord username, name and avatar of anyone who
+        joins. In Discord clans, members see each other&apos;s username, name and avatar.
       </p>
       <p>
         <strong>Feedback form</strong>: if you write to us from the{" "}
@@ -407,6 +458,15 @@ function English() {
           that route or hop is permanently deleted (legal basis:
           legitimate interest — security and traceability).
         </li>
+        <li>
+          <strong>Feedback</strong>: reading what you write to us and replying (legal basis: legitimate interest in helping you and improving the service).
+        </li>
+        <li>
+          <strong>Ko-fi tips</strong>: keeping our accounts (legal basis: legal obligation).
+        </li>
+        <li>
+          <strong>IP address</strong>: stopping abuse (legal basis: legitimate interest in the security of the service).
+        </li>
       </ul>
       <p>
         We do not use your data for advertising, profiling, and we do not sell it to third parties.
@@ -431,7 +491,8 @@ function English() {
           <strong>Hetzner Cloud / Coolify</strong> — hosting provider running the app and database.
         </li>
         <li>
-          <strong>Cloudflare</strong> — DNS and CDN.
+          <strong>Cloudflare</strong> — protects and speeds up the website. Every visit goes through its network, so it sees
+          your IP and the technical details of the connection.
         </li>
         <li>
           <strong>Google Drive</strong> — stores the database backups, encrypted before they leave our
@@ -443,6 +504,12 @@ function English() {
           for our accounts and do not link it to your Avalon Tracker account.
         </li>
       </ul>
+      <p>
+        <strong>Outside the European Union</strong>: Discord, Cloudflare and Google are United States companies, so some of your
+        data may be processed there. All three state that they adhere to the EU-U.S. Data Privacy Framework, which the European
+        Commission recognises as providing an adequate level of protection. Ko-fi is a company in the United Kingdom, which
+        also has an adequacy decision from the European Commission.
+      </p>
       <p>
         <strong>We never share data with advertisers, data brokers, or third parties outside service
         operation.</strong>
@@ -464,17 +531,19 @@ function English() {
           your account.
         </li>
         <li>
-          <strong>Routes</strong>: while the map they belong to exists, or until you delete them. A portal
-          expiring does not always delete its route.
+          <strong>Routes</strong>: until you delete them or their map is deleted. If every portal of a route expires
+          and someone opens the map on the website, the route goes to the trash by itself and is removed after 7 days.
         </li>
         <li>
           <strong>Routes and hops you delete</strong>: they stay in the trash for 7 days, where they
           can be restored, and are then permanently deleted from the database.
         </li>
         <li>
-          <strong>Feedback form messages</strong>: for as long as needed to help you; you can ask us
-          to delete them at <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>. 30 days after we close
-          your ticket we delete your email and your Discord username; they may stay in backups for longer.
+          <strong>Feedback form messages</strong>: 30 days after we close your ticket we delete your email
+          and your Discord username; they may stay in backups for longer. What you wrote and the technical data (language,
+          version and browser) are kept after that, without those contact details, for as long as they are useful to look up
+          issues already handled. You can ask us to delete them at{" "}
+          <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a>.
         </li>
         <li>
           <strong>Action log</strong>: while the map exists; when a map is deleted, its whole log goes too.
@@ -512,8 +581,11 @@ function English() {
           <strong>Object</strong>: oppose specific uses of your data.
         </li>
         <li>
-          <strong>Withdraw consent</strong>: disconnect your Discord account (logout) and request
-          deletion.
+          <strong>Restriction</strong>: ask us to stop using your data while a complaint is being resolved.
+        </li>
+        <li>
+          <strong>Withdraw consent</strong>: request the deletion of your account and remove Avalon Tracker&apos;s permission
+          in Discord (User Settings → Authorized Apps). Signing out only signs you out of this browser: it deletes no data.
         </li>
       </ul>
       <p>
@@ -592,9 +664,9 @@ function English() {
 
       <h2>🍪 Cookies</h2>
       <p>
-        We only use technical cookies: the session cookie (NextAuth), which keeps you signed in, and
-        other short-lived ones during the Discord login or when you keep a guest&apos;s maps with
-        Discord. Full detail in the{" "}
+        We only use technical cookies: the session cookie (NextAuth), which keeps you signed in; two from the
+        sign-in system, set when you open the website, and other short-lived ones when you sign in with Discord or keep a
+        guest&apos;s maps with Discord. Full detail in the{" "}
         <Link href="/legal/cookies">Cookie Policy</Link>.
       </p>
 
@@ -605,11 +677,16 @@ function English() {
         measures against unauthorized access.
       </p>
 
+      <h2>🧒 Children</h2>
+      <p>
+        Avalon Tracker is not aimed at children under 14. If you think a child under that age has given us data,
+        write to <a href="mailto:avalon@crintech.pro">avalon@crintech.pro</a> and we will delete it.
+      </p>
+
       <h2>🔄 Changes to this policy</h2>
       <p>
-        If we change this policy, the new version is published here with a visible update date at
-        the top. Material changes are also communicated in the dashboard. Continued use after a
-        change constitutes acceptance.
+        If we change this policy, we will publish the new version here, with its date at the top. If the change is
+        important, we will also announce it with a visible notice on the website.
       </p>
 
       <h2>📬 Contact</h2>

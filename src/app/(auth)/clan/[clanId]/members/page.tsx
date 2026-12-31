@@ -63,9 +63,9 @@ export default function MembersPage() {
                     <Image src={m.user.avatarUrl} alt="" width={32} height={32} className="max-w-none shrink-0 rounded-full" />
                     <div>
                       <div className="font-medium text-white">
-                        {m.user.displayName ?? m.user.globalNickname ?? m.user.discordUsername}
+                        {(m.user.displayName ?? m.user.globalNickname ?? m.user.discordUsername) || t("members.anonymous")}
                       </div>
-                      <div className="text-xs text-slate-500">@{m.user.discordUsername}</div>
+                      {m.user.discordUsername && <div className="text-xs text-slate-500">@{m.user.discordUsername}</div>}
                     </div>
                   </div>
                 </td>

@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/permissions";
 import { apiError, internalError } from "@/lib/api-error";
+import { hidesDiscord, withoutDiscord } from "@/lib/visible-person";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
 import { withMapLock } from "@/lib/map-lock";
@@ -32,8 +33,10 @@ export async function GET(request: Request, { params }: RouteParams) {
   const session = await auth();
   if (!session?.user?.id) return apiError("UNAUTHORIZED", 401, "Inicia sesión");
   const { clanId } = await params;
+  let hide: boolean;
   try {
-    await requireRole(session.user.id, clanId, "VIEWER", "GET");
+    const { role } = await requireRole(session.user.id, clanId, "VIEWER", "GET");
+    hide = await hidesDiscord(clanId, role);
   } catch (e) {
     if (e instanceof PermissionError) return apiError(e.code, e.status, permissionErrorMessage(e), e.extra);
     return internalError(e);
@@ -85,7 +88,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   else if (!status) where.status = "ACTIVE";
   if (since) where.updatedAt = { gt: new Date(since) };
 
-  const routes = await prisma.route.findMany({
+  const rows = await prisma.route.findMany({
     where,
     include: {
       // Solo hops vivos en la respuesta — los soft-deleted no aparecen
@@ -102,6 +105,8 @@ export async function GET(request: Request, { params }: RouteParams) {
     take: 200,
   });
 
+  const viewerId = session.user.id;
+  const routes = rows.map((r) => (hide && r.createdById !== viewerId ? { ...r, createdBy: withoutDiscord(r.createdBy) } : r));
   return NextResponse.json({ routes, now: now.toISOString() });
 }
 
