@@ -265,6 +265,12 @@ model Route {
   // saltos deja esto a null y marca deletedAt en los saltos). Se
   // sincroniza con la app como un hecho más (spec §6.4).
   deletedAt     DateTime?
+  // Cambiar portales también mueve `updatedAt`, para que la ruta vuelva a bajar a los
+  // móviles: `hopsAt` es ese mismo instante y `contentAt`, el del último cambio de la propia
+  // ruta (nota, estado, papelera). Solo cuentan si `hopsAt` coincide con `updatedAt`; si no,
+  // lo último que cambió fue la ruta. Ver src/lib/route-version.ts.
+  contentAt     DateTime?
+  hopsAt        DateTime?
   status        RouteStatus   @default(ACTIVE)
   notes         String?
   version       Int           @default(1)

@@ -59,7 +59,7 @@ describe("borrar un salto desde el panel", () => {
     expect((await DELETE(web("DELETE"), at)).status).toBe(204);
     const next = await phone.pull(first.serverTime);
     expect(next.hops.map((h) => [h.fromZone, h.deletedAt !== null])).toEqual([[A, true]]);
-    expect(next.routes).toEqual([]);   // la ruta sigue como estaba: solo baja el portal
+    expect(next.routes[0].deletedAt).toBeNull();
     const res = await phone.push({ hops: [edit(old)] });
     expect(res.applied).toHaveLength(0); expect(res.rejected[0]).toMatchObject({ reason: "stale" });
     expect(await liveEdges(map.id)).toEqual([`${B}>${C}`]);

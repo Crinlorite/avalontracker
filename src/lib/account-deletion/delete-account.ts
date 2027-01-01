@@ -137,7 +137,7 @@ export async function planDeletion(db: Db, userId: string): Promise<DeletionPlan
 /** Sello de sincronización sobre lo tocado: va por delante del reloj (ver paso 11). */
 async function stampTouched(db: Db, touched: DeletionResult["touched"]): Promise<Date> {
   const stamp = new Date(Date.now() + SYNC_STAMP_AHEAD_MS);
-  await db.route.updateMany({ where: { id: { in: touched.routeIds } }, data: { updatedAt: stamp, version: { increment: 1 } } });
+  await db.route.updateMany({ where: { id: { in: touched.routeIds } }, data: { updatedAt: stamp, contentAt: null, hopsAt: null, version: { increment: 1 } } });
   await db.routeHop.updateMany({ where: { id: { in: touched.hopIds } }, data: { updatedAt: stamp } });
   return stamp;
 }

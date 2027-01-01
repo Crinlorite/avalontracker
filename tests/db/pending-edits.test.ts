@@ -85,6 +85,54 @@ it("el portal ampliado sí llega al móvil", async () => {
   expect(pulled.hops.map((h) => h.id)).toEqual([s.route.hops[0].id]);
 });
 
+// La app 2.0.0 marca la ruta «Caducada» con la hora antigua y solo lo corrige al volver a bajar la ruta.
+it.each(webChanges)("tras %s, la ruta también vuelve a bajar", async (_name, change) => {
+  const s = await setup();
+  await tick();
+  await change(s);
+  const pulled = await sync.pullChanges(s.clan.id, new Date(s.seen.serverTime));
+  expect(pulled.routes.find((r) => r.id === s.route.id)).toMatchObject({ status: "ACTIVE", deletedAt: null, notes: "antes" });
+});
+
+it.each(webChanges)("tras %s, un borrado hecho sin conexión no se lleva portales que ese móvil no ha visto", async (_name, change) => {
+  const s = await setup();
+  await tick();
+  await change(s);
+  const r = await sync.applyChanges(s.clan.id, s.u.id, { routes: [{ id: s.route.id, notes: "antes", deletedAt: new Date().toISOString(), baseUpdatedAt: s.seen.routes[0].updatedAt }], hops: [] }, "ADMIN");
+  expect(r.rejected).toMatchObject([{ reason: "stale" }]);
+  expect((await prisma.route.findUniqueOrThrow({ where: { id: s.route.id } })).deletedAt).toBeNull();
+});
+
+it("varios cambios de portales seguidos, y cualquier versión intermedia, tampoco tiran la nota", async () => {
+  const s = await setup();
+  await tick(); await webChanges[0][1](s);
+  const middle = (await prisma.route.findUniqueOrThrow({ where: { id: s.route.id } })).updatedAt.toISOString();
+  await tick(); await webChanges[3][1](s);
+  const push = (notes: string, baseUpdatedAt: string) => sync.applyChanges(s.clan.id, s.u.id, { routes: [{ id: s.route.id, notes, status: "ACTIVE", deletedAt: null, baseUpdatedAt }], hops: [] }, "ADMIN");
+  expect((await push("del primero", middle)).rejected).toEqual([]);
+  expect((await push("del segundo", s.seen.routes[0].updatedAt)).rejected).toMatchObject([{ reason: "stale", server: { notes: "del primero" } }]);
+});
+
+it("una nota cambiada en la web manda aunque después se amplíe un portal", async () => {
+  const s = await setup();
+  await tick();
+  const { PATCH } = await import("@/app/api/clans/[clanId]/routes/[routeId]/route");
+  await PATCH(json("PATCH", { notes: "de la web" }), params({ clanId: s.clan.id, routeId: s.route.id }));
+  await tick(); await webChanges[0][1](s);
+  expect((await s.noteFromPhone()).rejected).toMatchObject([{ reason: "stale", server: { notes: "de la web" } }]);
+});
+
+it("ampliar un portal tras el borrado de una cuenta no tapa su sello ni deja volver la nota vaciada", async () => {
+  const s = await setup();
+  await tick(); await webChanges[0][1](s);
+  const stamp = new Date(Date.now() + 30_000);   // como stampTouched: por delante del reloj
+  await prisma.route.updateMany({ where: { id: s.route.id }, data: { notes: null, updatedAt: stamp } });
+  await webChanges[0][1](s);
+  const after = await prisma.route.findUniqueOrThrow({ where: { id: s.route.id } });
+  expect(after.updatedAt.getTime()).toBeGreaterThan(stamp.getTime());
+  expect((await s.noteFromPhone()).rejected).toMatchObject([{ reason: "stale", server: { notes: null } }]);
+});
+
 it("quitar el último portal sigue mandando la ruta a la papelera en los demás móviles", async () => {
   const s = await setup([0, 1]);
   await tick();

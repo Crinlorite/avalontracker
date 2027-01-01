@@ -9,6 +9,7 @@ import { isErasedRoute } from "@/lib/account-deletion/ghost";
 import { hasMinRole } from "@/lib/permissions";
 import { isMovedHop, movedHopDeletedAt } from "@/lib/trash";
 import { settledCursor, withMapLock, type Tx } from "@/lib/map-lock";
+import { OWN_CHANGE, routeContentAt } from "@/lib/route-version";
 
 export const PULL_LIMIT = 500;
 export const PUSH_LIMIT = 200;
@@ -176,7 +177,12 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
         await logAudit(clanId, userId, "ROUTE_CREATE", created.id, { via: "sync" }, tx);
         return { applied: { key, server: routeRow(created) } };
       }
-      if (!canWrite || (!canDelete && flips(r.deletedAt, existing.deletedAt)) || !r.baseUpdatedAt || !sameInstant(existing.updatedAt, r.baseUpdatedAt)) {
+      // La nota o el estado valen si desde lo que vio el móvil solo han cambiado portales. Borrarla o
+      // restaurarla, no: se llevaría portales que no ha visto.
+      const moves = flips(r.deletedAt, existing.deletedAt);
+      const current = !!r.baseUpdatedAt && (sameInstant(existing.updatedAt, r.baseUpdatedAt)
+        || (!moves && new Date(r.baseUpdatedAt) >= routeContentAt(existing) && new Date(r.baseUpdatedAt) < existing.updatedAt));
+      if (!canWrite || (!canDelete && moves) || !current) {
         return { rejected: { key, reason: "stale", server: routeRow(existing) } };
       }
       // Una ruta fusionada en otra no se restaura: sus saltos siguen vivos en el destino.
@@ -194,6 +200,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
           status: r.status,
           disabledAt: r.status === "DISABLED" ? (existing.disabledAt ?? new Date()) : r.status === "ACTIVE" ? null : undefined,
           deletedAt: nextDeleted,
+          ...OWN_CHANGE,
           version: { increment: 1 },
         },
       });
@@ -206,6 +213,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       // saltos que cayeron con la ruta (mismo instante), no los borrados aparte.
       if (nextDeleted !== undefined && !!nextDeleted !== !!existing.deletedAt) {
         const falling = { routeId: r.id, deletedAt: existing.deletedAt };
+        await tx.$queryRaw`SELECT id FROM "RouteHop" WHERE "routeId" = ${r.id} FOR UPDATE`;
         const before = new Map((await tx.routeHop.findMany({ where: falling, select: { id: true, updatedAt: true } })).map((h) => [h.id, h.updatedAt]));
         for (const h of await tx.routeHop.updateManyAndReturn({ where: falling, data: { deletedAt: nextDeleted }, select: { id: true, updatedAt: true } })) {
           const was = before.get(h.id);
