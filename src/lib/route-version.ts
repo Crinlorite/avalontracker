@@ -10,8 +10,11 @@ type Versions = { updatedAt: Date; contentAt: Date | null; hopsAt: Date | null }
 export const routeContentAt = (r: Versions): Date =>
   r.contentAt && r.hopsAt?.getTime() === r.updatedAt.getTime() ? r.contentAt : r.updatedAt;
 
+// Siempre hacia delante: el sello del borrado de una cuenta va unos segundos por delante del reloj.
+const nextVersion = (r: { updatedAt: Date }) => new Date(Math.max(Date.now(), r.updatedAt.getTime() + 1));
+
 /** Lo que escribe quien cambia la propia ruta. */
-export const OWN_CHANGE = { contentAt: null, hopsAt: null } as const;
+export const ownChange = (r: { updatedAt: Date }) => ({ updatedAt: nextVersion(r), contentAt: null, hopsAt: null });
 
 export async function bumpRoute(tx: Tx, routeId: string, change: { status?: RouteStatus; deletedAt?: Date | null } = {}): Promise<void> {
   // Reservada antes de leerla: el borrado de una cuenta no espera al mapa.
@@ -19,10 +22,9 @@ export async function bumpRoute(tx: Tx, routeId: string, change: { status?: Rout
   const now = await tx.route.findUniqueOrThrow({ where: { id: routeId }, select: { status: true, deletedAt: true, updatedAt: true, contentAt: true, hopsAt: true } });
   const own = (change.status !== undefined && change.status !== now.status)
     || (change.deletedAt !== undefined && change.deletedAt?.getTime() !== now.deletedAt?.getTime());
-  // Siempre hacia delante: el sello del borrado de una cuenta va por delante del reloj.
-  const at = new Date(Math.max(Date.now(), now.updatedAt.getTime() + 1));
+  const at = nextVersion(now);
   await tx.route.update({
     where: { id: routeId },
-    data: { ...change, version: { increment: 1 }, updatedAt: at, ...(own ? OWN_CHANGE : { contentAt: routeContentAt(now), hopsAt: at }) },
+    data: { ...change, version: { increment: 1 }, ...(own ? ownChange(now) : { updatedAt: at, contentAt: routeContentAt(now), hopsAt: at }) },
   });
 }

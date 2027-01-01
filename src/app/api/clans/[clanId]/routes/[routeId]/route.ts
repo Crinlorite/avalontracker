@@ -9,7 +9,7 @@ import { consumeToken, createLimiter } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
 import { trashDeadline } from "@/lib/trash";
 import { withMapLock } from "@/lib/map-lock";
-import { bumpRoute, OWN_CHANGE } from "@/lib/route-version";
+import { bumpRoute, ownChange } from "@/lib/route-version";
 
 const patchLim = createLimiter({ windowMs: 60_000, max: 60 });
 
@@ -84,7 +84,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
           status: parsed.data.status,
           disabledAt: wantsDisable ? new Date() : null,
           disabledById: wantsDisable ? userId : null,
-          ...OWN_CHANGE,
+          ...ownChange(current),
           version: { increment: 1 },
         },
       });

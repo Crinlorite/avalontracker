@@ -9,7 +9,7 @@ import { isErasedRoute } from "@/lib/account-deletion/ghost";
 import { hasMinRole } from "@/lib/permissions";
 import { isMovedHop, movedHopDeletedAt } from "@/lib/trash";
 import { settledCursor, withMapLock, type Tx } from "@/lib/map-lock";
-import { OWN_CHANGE, routeContentAt } from "@/lib/route-version";
+import { ownChange, routeContentAt } from "@/lib/route-version";
 
 export const PULL_LIMIT = 500;
 export const PUSH_LIMIT = 200;
@@ -200,7 +200,7 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
           status: r.status,
           disabledAt: r.status === "DISABLED" ? (existing.disabledAt ?? new Date()) : r.status === "ACTIVE" ? null : undefined,
           deletedAt: nextDeleted,
-          ...OWN_CHANGE,
+          ...ownChange(existing),
           version: { increment: 1 },
         },
       });

@@ -188,3 +188,18 @@ it("pasar de invitado a Discord no tira lo que el invitado tenía sin subir", as
   expect(r.rejected).toEqual([]);
   expect(await prisma.route.findUniqueOrThrow({ where: { id: s.route.id }, include: { hops: true } })).toMatchObject({ createdById: real.id, notes: "escrita sin conexión", hops: [{ statusNote: "ojo" }] });
 });
+
+it("cambiar la nota justo después del borrado de una cuenta no retrocede la fecha: la nota vieja de un móvil no la pisa", async () => {
+  for (const from of ["web", "móvil"]) {
+    const s = await setup();
+    const stamp = new Date(Date.now() + 1_500);
+    await prisma.route.updateMany({ where: { id: s.route.id }, data: { updatedAt: stamp } });
+    const note = { routes: [{ id: s.route.id, notes: "nueva", baseUpdatedAt: stamp.toISOString() }], hops: [] };
+    if (from === "móvil") expect((await sync.applyChanges(s.clan.id, s.u.id, note, "ADMIN")).rejected).toEqual([]);
+    else expect((await (await import("@/app/api/clans/[clanId]/routes/[routeId]/route")).PATCH(json("PATCH", { notes: "nueva" }), params({ clanId: s.clan.id, routeId: s.route.id }))).ok).toBe(true);
+    await new Promise((r) => setTimeout(r, Math.max(0, stamp.getTime() - Date.now()) + 20));
+    await webChanges[0][1](s);
+    const late = await sync.applyChanges(s.clan.id, s.u.id, { routes: [{ id: s.route.id, notes: "vieja", baseUpdatedAt: stamp.toISOString() }], hops: [] }, "ADMIN");
+    expect(late.rejected, from).toMatchObject([{ reason: "stale", server: { notes: "nueva" } }]);
+  }
+});
