@@ -95,9 +95,11 @@ export async function mergeGuestInto(guestId: string, userId: string): Promise<n
       if (!exists || rank(m) > rank(exists)) await tx.clanMember.update({ where: { id: m.id }, data: { userId } });
     }
 
-    await tx.route.updateMany({ where: { createdById: guestId }, data: { createdById: userId } });
-    await tx.route.updateMany({ where: { disabledById: guestId }, data: { disabledById: userId } });
-    await tx.routeHop.updateMany({ where: { statusSetById: guestId }, data: { statusSetById: userId } });
+    // Cambiar de dueño no cambia el contenido: con SQL directo `updatedAt` se queda como estaba y vale lo
+    // que el móvil tenga sin subir (Prisma le pondría la fecha de ahora).
+    await tx.$executeRaw`UPDATE "Route" SET "createdById" = ${userId} WHERE "createdById" = ${guestId}`;
+    await tx.$executeRaw`UPDATE "Route" SET "disabledById" = ${userId} WHERE "disabledById" = ${guestId}`;
+    await tx.$executeRaw`UPDATE "RouteHop" SET "statusSetById" = ${userId} WHERE "statusSetById" = ${guestId}`;
     await tx.auditLog.updateMany({ where: { userId: guestId }, data: { userId } });
     // Al final, para cubrir también una solicitud que llegue mientras se fusiona:
     // lanzar deshace todo lo movido.

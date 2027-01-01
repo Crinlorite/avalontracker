@@ -5,6 +5,7 @@ import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/perm
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
 import { withMapLock, type Tx } from "@/lib/map-lock";
+import { bumpRoute } from "@/lib/route-version";
 import { MAX_ADD_MINUTES } from "@/lib/time";
 
 // `addMinutes` suma sobre el tiempo que tenga el portal al guardar (o desde ahora, si ya
@@ -63,7 +64,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
           statusSetAt: marked ? new Date(now) : undefined,
         },
       });
-      await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 } } });
+      await bumpRoute(tx, routeId);
       await logAudit(clanId, userId, status !== undefined ? "HOP_STATUS_CHANGED" : "HOP_EXTENDED", String(hopIdInt), {
         ...parsed.data,
         // La nota se apunta solo si cambia: quien la reenvía igual no es quien la escribió.
@@ -101,7 +102,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
       const now = new Date();
       await tx.routeHop.update({ where: { id: hopIdInt }, data: { deletedAt: now } });
       const alive = await tx.routeHop.count({ where: { routeId, deletedAt: null } });
-      await tx.route.update({ where: { id: routeId }, data: { version: { increment: 1 }, ...(alive === 0 ? { deletedAt: now } : {}) } });
+      await bumpRoute(tx, routeId, alive === 0 ? { deletedAt: now } : {});
       await logAudit(clanId, userId, "HOP_DELETE", String(hopIdInt), undefined, tx);
       return new NextResponse(null, { status: 204 });
     });

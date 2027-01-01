@@ -9,6 +9,7 @@ import { consumeToken, createLimiter } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
 import { trashDeadline } from "@/lib/trash";
 import { withMapLock } from "@/lib/map-lock";
+import { bumpRoute } from "@/lib/route-version";
 
 const patchLim = createLimiter({ windowMs: 60_000, max: 60 });
 
@@ -150,10 +151,7 @@ export async function DELETE(req: Request, { params }: RouteParams) {
       const wholeRoute = targetHopIds.length === alive.length;
       const now = new Date();
       await tx.routeHop.updateMany({ where: { id: { in: targetHopIds } }, data: { deletedAt: now } });
-      await tx.route.update({
-        where: { id: routeId },
-        data: { version: { increment: 1 }, ...(wholeRoute ? { deletedAt: now } : {}) },
-      });
+      await bumpRoute(tx, routeId, wholeRoute ? { deletedAt: now } : {});
       await logAudit(clanId, userId, wholeRoute ? "ROUTE_DELETE" : "ROUTE_HOPS_DELETE", routeId, {
         hopIds: targetHopIds,
         softDeletedAt: now.toISOString(),

@@ -86,7 +86,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   const where: Record<string, unknown> = { clanId, deletedAt: null };
   if (status && status !== "ALL") where.status = status;
   else if (!status) where.status = "ACTIVE";
-  if (since) where.updatedAt = { gt: new Date(since) };
+  if (since) where.OR = [{ updatedAt: { gt: new Date(since) } }, { hops: { some: { updatedAt: { gt: new Date(since) } } } }];
 
   const rows = await prisma.route.findMany({
     where,

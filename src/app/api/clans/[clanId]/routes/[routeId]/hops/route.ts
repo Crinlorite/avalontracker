@@ -7,6 +7,7 @@ import { requireRole, PermissionError, permissionErrorMessage } from "@/lib/perm
 import { apiError, internalError } from "@/lib/api-error";
 import { logAudit } from "@/lib/audit";
 import { withMapLock } from "@/lib/map-lock";
+import { bumpRoute } from "@/lib/route-version";
 import { MAX_ROUTE_HOPS } from "@/lib/sync";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 
@@ -106,13 +107,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       });
 
       // Bump version para optimistic concurrency, resucitar si estaba EXPIRED.
-      await tx.route.update({
-        where: { id: routeId },
-        data: {
-          version: { increment: 1 },
-          status: route.status === "EXPIRED" ? "ACTIVE" : route.status,
-        },
-      });
+      await bumpRoute(tx, routeId, route.status === "EXPIRED" ? { status: "ACTIVE" } : {});
 
       await logAudit(clanId, userId, "ROUTE_UPDATE", String(hop.id), {
         appendedHop: { from: parsed.data.fromZone, to: parsed.data.toZone, portalSize: parsed.data.portalSize },

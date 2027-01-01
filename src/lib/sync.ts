@@ -149,6 +149,9 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
   const routesById = new Map(batch.routes.map((r) => [r.id, r]));
   const hopsByKey = new Map(batch.hops.map((h) => [`${h.routeId}|${h.fromZone}|${h.toZone}`, h]));
   const touchedRoutes = new Set<string>();
+  // Saltos que cambian aquí porque se borra o se restaura su ruta: lo que el mismo lote trae para ellos lleva la
+  // versión de antes, que sigue valiendo si nadie más los ha tocado.
+  const cascaded = new Map<number, { before: Date; after: Date }>();
 
   // Fila a fila, cada una en su transacción y con el mapa cerrado: lo que se compara con
   // `baseUpdatedAt` es lo mismo que se escribe, y la ruta va siempre con sus saltos.
@@ -201,10 +204,13 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       // Borrar/restaurar la ruta entera es un hecho de ruta: se propaga a los
       // saltos como hace la web (papelera por hop). Restaurar devuelve los
       // saltos que cayeron con la ruta (mismo instante), no los borrados aparte.
-      if (nextDeleted && !existing.deletedAt) {
-        await tx.routeHop.updateMany({ where: { routeId: r.id, deletedAt: null }, data: { deletedAt: nextDeleted } });
-      } else if (nextDeleted === null && existing.deletedAt) {
-        await tx.routeHop.updateMany({ where: { routeId: r.id, deletedAt: existing.deletedAt }, data: { deletedAt: null } });
+      if (nextDeleted !== undefined && !!nextDeleted !== !!existing.deletedAt) {
+        const falling = { routeId: r.id, deletedAt: existing.deletedAt };
+        const before = new Map((await tx.routeHop.findMany({ where: falling, select: { id: true, updatedAt: true } })).map((h) => [h.id, h.updatedAt]));
+        for (const h of await tx.routeHop.updateManyAndReturn({ where: falling, data: { deletedAt: nextDeleted }, select: { id: true, updatedAt: true } })) {
+          const was = before.get(h.id);
+          if (was) cascaded.set(h.id, { before: was, after: h.updatedAt });
+        }
       }
       // La nota queda apuntada a nombre de quien la escribe: al borrar su cuenta se busca por ahí.
       const moved = nextDeleted && !existing.deletedAt ? "ROUTE_DELETE" : nextDeleted === null && existing.deletedAt ? "ROUTE_HOPS_RESTORE" : null;
@@ -256,7 +262,10 @@ export async function applyChanges(clanId: string, userId: string, batch: PushBa
       // puede hacer quien añade portales, como en la web. Con `deletedAt: null` se restaura.
       const readded = existing.deletedAt !== null && h.deletedAt === undefined && !route.deletedAt;
       const trashOnly = flips(h.deletedAt, existing.deletedAt) || (existing.deletedAt !== null && !readded);
-      if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && trashOnly) || !h.baseUpdatedAt || !sameInstant(existing.updatedAt, h.baseUpdatedAt)) {
+      const own = cascaded.get(existing.id);
+      const current = !!h.baseUpdatedAt && (sameInstant(existing.updatedAt, h.baseUpdatedAt)
+        || (!!own && own.after.getTime() === existing.updatedAt.getTime() && sameInstant(own.before, h.baseUpdatedAt)));
+      if (!canWrite || isMovedHop(existing.deletedAt, route.deletedAt) || (!canDelete && trashOnly) || !current) {
         return { rejected: { key, reason: "stale", server: hopRow(existing) } };
       }
       if (existing.deletedAt && !data.deletedAt && await full(tx, h.routeId)) { return { rejected: { key, reason: "stale", server: hopRow(existing) } }; }

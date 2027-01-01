@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/audit";
 import { isMovedHop, movedHopDeletedAt } from "@/lib/trash";
 import { ERASED_ROUTE } from "@/lib/account-deletion/ghost";
 import { withMapLock } from "@/lib/map-lock";
+import { bumpRoute } from "@/lib/route-version";
 import { MAX_ADD_MINUTES } from "@/lib/time";
 
 // POST /api/clans/[clanId]/routes/[routeId]/restore
@@ -80,10 +81,7 @@ export async function POST(req: Request, { params }: RouteParams) {
         await tx.routeHop.updateMany({ where: { id: { in: ids }, status: "EXPIRED" }, data: { status: "ACTIVE" } });
       }
       const reactivated = route.status === "EXPIRED";
-      await tx.route.update({
-        where: { id: routeId },
-        data: { version: { increment: 1 }, deletedAt: null, ...(reactivated ? { status: "ACTIVE" as const } : {}) },
-      });
+      await bumpRoute(tx, routeId, { deletedAt: null, ...(reactivated ? { status: "ACTIVE" as const } : {}) });
       await logAudit(clanId, userId, "ROUTE_HOPS_RESTORE", routeId, {
         hopIds: restoring.map((h) => h.id), reactivated, ...(extendMinutes !== undefined ? { extendMinutes } : {}),
       }, tx);

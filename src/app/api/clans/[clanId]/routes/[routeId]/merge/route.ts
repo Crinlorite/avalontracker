@@ -8,6 +8,7 @@ import { logAudit } from "@/lib/audit";
 import { clientId } from "@/lib/sync";
 import { movedHopDeletedAt } from "@/lib/trash";
 import { withMapLock, type Tx } from "@/lib/map-lock";
+import { bumpRoute } from "@/lib/route-version";
 import { consumeToken, createLimiter } from "@/lib/rate-limit";
 
 const mergeLimiter = createLimiter({ windowMs: 60_000, max: 10 });
@@ -147,14 +148,8 @@ async function mergeRoutes(tx: Tx, clanId: string, userId: string, routeId: stri
       portalSize: h.portalSize, expiresAt: h.expiresAt, deletedAt: movedHopDeletedAt(now),
     })),
   });
-  await tx.route.update({ where: { id: source.id }, data: { deletedAt: now, version: { increment: 1 } } });
-  await tx.route.update({
-    where: { id: target.id },
-    data: {
-      version: { increment: 1 },
-      status: target.status === "EXPIRED" || source.status === "EXPIRED" ? target.status : "ACTIVE",
-    },
-  });
+  await bumpRoute(tx, source.id, { deletedAt: now });
+  await bumpRoute(tx, target.id, { status: target.status === "EXPIRED" || source.status === "EXPIRED" ? target.status : "ACTIVE" });
   await logAudit(clanId, userId, "ROUTE_UPDATE", target.id, {
     merged: {
       sourceRouteId: source.id,
