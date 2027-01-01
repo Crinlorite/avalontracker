@@ -2,6 +2,7 @@
 import { it, expect, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { useDialog } from "@/hooks/useDialog";
 
 const side = vi.hoisted(() => ({ open: false }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ lang: "es", t: (k: string) => k }) }));
@@ -35,6 +36,47 @@ it.each([
   expect(id).toBeTruthy();
   expect(html).toContain('aria-modal="true"');
   expect(html).toMatch(new RegExp(`<h2[^>]*id="${id}"`));
+});
+
+it("Tab y Mayús+Tab se quedan en la ventana hasta que se cierra", () => {
+  let ref!: ReturnType<typeof useDialog>["dialog"]["ref"];
+  function Dialog() {
+    ref = useDialog().dialog.ref;
+    return null;
+  }
+  renderToStaticMarkup(createElement(Dialog));
+
+  class Control {
+    tabIndex = 0;
+    disabled = false;
+    matches(selector: string) { return selector === ":disabled" && this.disabled; }
+    getClientRects() { return [{}]; }
+    focus() { doc.activeElement = this; }
+  }
+  const opener = new Control(), first = new Control(), last = new Control(), send = new Control();
+  const doc = Object.assign(new EventTarget(), { activeElement: opener });
+  const box = Object.assign(new Control(), { querySelector: () => null, querySelectorAll: () => [first, last, send] });
+  const tab = (shiftKey = false) => doc.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Tab", shiftKey }));
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("HTMLElement", Control);
+  vi.stubGlobal("getComputedStyle", () => ({ visibility: "visible" }));
+  try {
+    send.disabled = true;
+    const close = ref(box as unknown as HTMLElement);
+    expect(doc.activeElement).toBe(box);
+    expect(tab(true)).toBe(false);
+    expect(doc.activeElement).toBe(last);
+    expect(tab()).toBe(false);
+    expect(doc.activeElement).toBe(first);
+    send.disabled = false;
+    expect(tab(true)).toBe(false);
+    expect(doc.activeElement).toBe(send);
+    close?.();
+    expect(doc.activeElement).toBe(opener);
+    expect(tab()).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("el menú lateral escondido no se recorre con el teclado; abierto, sí", async () => {

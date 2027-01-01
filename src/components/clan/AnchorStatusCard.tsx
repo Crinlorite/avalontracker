@@ -7,6 +7,7 @@ import { canCreate } from "@/lib/role-ui";
 import { SECURITY_LEVEL_META } from "@/lib/security-level";
 import type { AppRole } from "@/generated/prisma/client";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 // Umbral de "info rancia": pasadas 3h sin actualizar el parte de
@@ -32,6 +33,7 @@ export function AnchorStatusCard({
   clan, myRole,
 }: { clan: ClanDetail; myRole: AppRole | null }) {
   const { t, lang } = useLanguage();
+  const { titleId, dialog } = useDialog<HTMLFormElement>();
   const [editing, setEditing] = useState(false);
   const [draftLevel, setDraftLevel] = useState<SecurityLevel | "">(clan.anchorSecurityLevel ?? "");
   const [draftNotes, setDraftNotes] = useState(clan.anchorNotes ?? "");
@@ -130,12 +132,12 @@ export function AnchorStatusCard({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setEditing(false)}
         >
-          <form
+          <form {...dialog}
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => { e.preventDefault(); save(); }}
-            className="w-full max-w-lg space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
+            className="outline-none w-full max-w-lg space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
           >
-            <h2 className="text-lg font-bold text-white">{t("anchorStatus.modalTitle")}</h2>
+            <h2 id={titleId} className="text-lg font-bold text-white">{t("anchorStatus.modalTitle")}</h2>
             <p className="text-xs text-slate-400">
               {t("anchorStatus.modalSubtitle")}
             </p>

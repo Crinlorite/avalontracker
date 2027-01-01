@@ -15,9 +15,14 @@ type Ctx = {
 
 const LanguageContext = createContext<Ctx | null>(null);
 
-function detectInitial(): Lang {
+// Con el almacenamiento bloqueado, el navegador lanza un error solo por tocarlo: sin idioma guardado.
+function storedLang(): string | null {
+  try { return window.localStorage.getItem(STORAGE_KEY); } catch { return null; }
+}
+
+export function detectInitial(): Lang {
   if (typeof window === "undefined") return "en";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  const stored = storedLang();
   if (stored && SUPPORTED.includes(stored)) return stored;
   // Fallback al lenguaje del navegador. Probamos primero el código
   // completo (es-ES → es), luego algunos casos especiales (pt-BR → pt).
@@ -59,7 +64,7 @@ export function LanguageProvider({ children, pageLang }: { children: ReactNode; 
   const setLanguage = useCallback((l: Lang) => {
     if (!SUPPORTED.includes(l)) return; // ignorar códigos no soportados
     setLang(l);
-    if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, l);
+    try { window.localStorage.setItem(STORAGE_KEY, l); } catch { /* sin almacenamiento: solo para esta visita */ }
   }, []);
 
   return (

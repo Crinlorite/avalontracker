@@ -7,13 +7,14 @@ import { clientIp } from "@/lib/client-ip";
 import { createLimiter, consumeToken } from "@/lib/rate-limit";
 import { verifyWebhookFreshness } from "@/lib/webhook-freshness";
 
+// Cada tipo de aviso, con sus campos y ninguno más.
 const schema = z.object({
   guildId: z.string().regex(/^\d{17,20}$/),
   newName: z.string().min(1).max(100).optional(),
   // Hash de Discord (32 hex, opcionalmente con prefix "a_" para animados).
   newIcon: z.string().regex(/^(a_)?[a-f0-9]{32}$/).nullable().optional(),
   timestamp: z.string().datetime().optional(),
-});
+}).strict();
 
 const webhookLimiter = createLimiter({ windowMs: 60_000, max: 100 });
 

@@ -108,7 +108,7 @@ export function EditHopTimeModal({
               inputMode="numeric"
               pattern="[0-9]*"
               aria-label={`${t("editTime.new")} (h)`}
-              autoFocus
+              data-autofocus
               value={hours}
               onChange={(e) => setHours(Math.max(0, Math.min(48, Number(e.target.value.replace(/\D/g, "")) || 0)))}
               className="w-16 rounded border border-slate-700 bg-slate-950 px-2 py-2 text-center text-white"

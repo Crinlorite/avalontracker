@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import Link from "next/link";
 import { LANGUAGES, findLanguage, type LangGroup, type LanguageDef } from "@/i18n/languages";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -30,11 +30,14 @@ export function LanguageSwitcher({
   // (sidebar). "right" → panel crece hacia la izquierda (right-0).
   // Por defecto: "right" si direction="down" (top de la página),
   // "left" si direction="up" (sidebar al pie del aside).
+  // Si aun así se sale de la pantalla (móvil estrecho, árabe), al abrir
+  // se corre lo justo para caber.
   align?: "left" | "right";
 }) {
   const { lang, setLanguage } = useLanguage();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const current = findLanguage(lang);
 
   useEffect(() => {
@@ -45,6 +48,17 @@ export function LanguageSwitcher({
     document.addEventListener("mousedown", handle);
     return () => document.removeEventListener("mousedown", handle);
   }, [open]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const MARGIN = 8;
+    const { clientWidth, clientHeight } = document.documentElement;
+    const box = panel.getBoundingClientRect();
+    const shift = box.left < MARGIN ? MARGIN - box.left : Math.min(0, clientWidth - MARGIN - box.right);
+    if (shift) panel.style.translate = `${shift}px 0`;
+    panel.style.maxHeight = `${Math.max(160, (direction === "up" ? box.bottom : clientHeight - box.top) - MARGIN)}px`;
+  }, [open, direction]);
 
   const groups: Record<LangGroup, LanguageDef[]> = {
     language: [], regional: [], community: [],
@@ -79,7 +93,8 @@ export function LanguageSwitcher({
 
       {open && (
         <div
-          className={`absolute z-50 w-[min(92vw,440px)] rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl ${
+          ref={panelRef}
+          className={`absolute z-50 w-[min(92vw,440px)] overflow-y-auto overscroll-contain rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl ${
             direction === "up" ? "bottom-full mb-2" : "top-full mt-2"
           } ${effectiveAlign === "left" ? "left-0" : "right-0"}`}
           role="menu"

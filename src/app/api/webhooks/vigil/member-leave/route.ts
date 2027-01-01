@@ -9,13 +9,14 @@ import { createLimiter, consumeToken } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
 import { verifyWebhookFreshness } from "@/lib/webhook-freshness";
 
+// Cada tipo de aviso, con sus campos y ninguno más.
 const schema = z.object({
   guildId: z.string().regex(/^\d{17,20}$/),
   discordId: z.string().regex(/^\d{17,20}$/),
   // Timestamp ISO incluido en el body firmado para evitar replay attacks.
   // Opcional durante rollout (Vigil Bot puede no enviarlo aún) — modo lenient.
   timestamp: z.string().datetime().optional(),
-});
+}).strict();
 
 const webhookLimiter = createLimiter({ windowMs: 60_000, max: 100 });
 

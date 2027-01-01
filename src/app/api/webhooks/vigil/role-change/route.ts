@@ -9,13 +9,14 @@ import { logger } from "@/lib/logger";
 import { createLimiter, consumeToken } from "@/lib/rate-limit";
 import { verifyWebhookFreshness } from "@/lib/webhook-freshness";
 
+// Cada tipo de aviso, con sus campos y ninguno más.
 const schema = z.object({
   guildId: z.string().regex(/^\d{17,20}$/),
   discordId: z.string().regex(/^\d{17,20}$/),
   newRoleIds: z.array(z.string().regex(/^\d{17,20}$/)).max(250),
   oldRoleIds: z.array(z.string().regex(/^\d{17,20}$/)).max(250),
   timestamp: z.string().datetime().optional(),
-});
+}).strict();
 
 const webhookLimiter = createLimiter({ windowMs: 60_000, max: 100 });
 

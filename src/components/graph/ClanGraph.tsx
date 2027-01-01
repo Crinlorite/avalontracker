@@ -114,7 +114,7 @@ export function ClanGraph({
       const detail = (ev as CustomEvent<{ routeId: string; hopId: number }>).detail;
       if (!detail) return;
       const target = hopToEdit(routes, detail, readOnly);
-      // Con la ventana abierta se puede llegar con Tab al tiempo de otro portal: no se cambia de portal a mitad de edición.
+      // No se cambia de portal a mitad de edición aunque llegue otro evento.
       if (target) setEditingHop((open) => open ?? target);
     }
     node.addEventListener("avalon:edit-hop-time", handler);

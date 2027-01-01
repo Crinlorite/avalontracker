@@ -20,7 +20,8 @@ export default function LegalLayout({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200">
+    // Los textos legales están solo en castellano y en inglés: se declara el que se pinta, no el elegido en el menú.
+    <div lang={lang === "es" ? "es" : "en"} dir="ltr" className="min-h-screen bg-slate-950 text-slate-200">
       <nav className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 text-slate-300 hover:text-white">

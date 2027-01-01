@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useMemo, useId } from "react";
+import { useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { secondsLeft, formatCountdown, colorForMinutes, minutesLeft, nextToClose, isShut } from "@/lib/time";
 import type { RouteView } from "@/hooks/useClanRoutes";
@@ -14,6 +14,7 @@ import { copyOrDownloadNodeAsPng, captureNodeAsBlob } from "@/lib/routeImageExpo
 import { splitRouteIntoPaths, pathRouteKey } from "@/lib/routePaths";
 import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 import { apiErrorText } from "@/lib/api-error-text";
 
 export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole: AppRole | null }) {
@@ -24,7 +25,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
   const [pushingId, setPushingId] = useState<string | null>(null);
   const [pushTarget, setPushTarget] = useState<RouteView | null>(null);
   const [headerDraft, setHeaderDraft] = useState("");
-  const pushTitleId = useId();
+  const { titleId: pushTitleId, dialog } = useDialog<HTMLFormElement>();
   const [imageRoute, setImageRoute] = useState<RouteView | null>(null);
   const [copyingId, setCopyingId] = useState<string | null>(null);
   const shareCardRef = useRef<HTMLDivElement>(null);
@@ -237,9 +238,14 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap md:flex-wrap">
                           {canEdit && (
                             <button
-                              onClick={() => { setPushTarget(r); setHeaderDraft(""); }}
-                              disabled={pushingId === r.id}
-                              className="rounded bg-indigo-600/80 px-2 py-1 text-xs text-white hover:bg-indigo-500 disabled:opacity-50"
+                              onClick={() => {
+                                if (pushingId === r.id) return;
+                                setPushTarget(r);
+                                setHeaderDraft("");
+                              }}
+                              aria-disabled={pushingId === r.id}
+                              aria-label={t("push.title")}
+                              className="rounded bg-indigo-600/80 px-2 py-1 text-xs text-white hover:bg-indigo-500 aria-disabled:opacity-50"
                               title={t("routes.action.discordHint")}
                             >
                               {pushingId === r.id ? "…" : "📨 Discord"}
@@ -323,7 +329,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => { e.preventDefault(); confirmPush(); }}
-            role="dialog" aria-modal="true" aria-labelledby={pushTitleId}
+            {...dialog}
             className="w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6"
           >
             <h2 id={pushTitleId} className="text-lg font-bold text-white">{t("push.title")}</h2>
@@ -333,7 +339,7 @@ export function RouteListTable({ routes, myRole }: { routes: RouteView[]; myRole
             <label className="block">
               <span className="text-sm text-slate-300">{t("push.heading")}</span>
               <input
-                autoFocus
+                data-autofocus
                 value={headerDraft}
                 onChange={(e) => setHeaderDraft(e.target.value)}
                 maxLength={100}

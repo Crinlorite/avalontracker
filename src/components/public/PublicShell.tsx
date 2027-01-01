@@ -9,11 +9,12 @@ export const REPO_URL = "https://github.com/Crinlorite/avalontracker";
 // Marco de las páginas públicas: cabecera con navegación, selector de idioma
 // (enlaces a la misma página en los 11 idiomas, sin JS) y pie con legales y
 // créditos. `path` es la ruta sin prefijo de idioma (p. ej. /zones/casitos-atinaum).
+// Lleva su idioma: el de la página entera es el elegido en el menú, que puede no ser uno de los 11.
 export function PublicShell({ lang, path, children }: { lang: PublicLang; path: string; children: ReactNode }) {
   const t = publicT(lang);
   const p = (x: string) => publicPath(lang, x);
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200">
+    <div lang={lang} dir="ltr" className="min-h-screen bg-slate-950 text-slate-200">
       <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
           <Link href="/" className="mr-auto flex items-center gap-2 font-semibold text-white">

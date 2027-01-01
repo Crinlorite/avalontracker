@@ -72,11 +72,14 @@ export function ZonePrices({ slug, lang, initial, nearestCity }: { slug: string;
     return () => ctrl.abort();
   }, [slug, server, enchant, fresh, failed, reqKey]);
 
-  const pick = (s: GameServer) => { setPicked(s); try { localStorage.setItem(STORAGE, s); } catch { /* sin almacenamiento */ } };
-  const lines = data?.lines ?? [];
+  // Cada elección vuelve a intentarlo, también la que antes falló.
+  const pick = (s: GameServer) => { setFailedKey(null); setPicked(s); try { localStorage.setItem(STORAGE, s); } catch { /* sin almacenamiento */ } };
+  // Si la petición falla no se enseñan los de la elección anterior: serían precios de otro servidor.
+  const shown = failed && !fresh ? null : data;
+  const lines = shown?.lines ?? [];
   const anyCell = lines.some((l) => Object.keys(l.cities).length > 0);
   const cols = nearestCity ? 5 : 4;
-  const fetchedAt = data?.fetchedAt ?? null;
+  const fetchedAt = shown?.fetchedAt ?? null;
 
   // Valor con ciudad y antigüedad («2.760 · Lymhurst · 3h»); sin dato → «sin datos».
   const cell = (value: number | null | undefined, at: string | null | undefined, city?: string) => {
@@ -91,7 +94,7 @@ export function ZonePrices({ slug, lang, initial, nearestCity }: { slug: string;
     );
   };
 
-  const footer = !data
+  const footer = !shown
     ? (failed ? "" : t("prices.loading"))
     : fetchedAt === null
       ? t("prices.empty")
@@ -103,10 +106,10 @@ export function ZonePrices({ slug, lang, initial, nearestCity }: { slug: string;
     <div data-testid="zone-prices" data-server={server}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <Choice label={t("prices.server")} value={server} options={GAME_SERVERS.map((s) => [s, t(`prices.server.${s}` as PublicKey)])} onChange={(v) => pick(v as GameServer)} />
-        <Choice label={t("prices.enchant")} value={String(enchant)} options={ENCHANTS.map((e) => [String(e), `.${e}`])} onChange={(v) => setEnchant(Number(v) as Enchant)} />
+        <Choice label={t("prices.enchant")} value={String(enchant)} options={ENCHANTS.map((e) => [String(e), `.${e}`])} onChange={(v) => { setFailedKey(null); setEnchant(Number(v) as Enchant); }} />
       </div>
       {failed && <p className="mt-3 text-sm text-amber-300">{t("prices.error")}</p>}
-      {data && lines.length === 0 && <p className="mt-3 text-sm text-slate-400">{t("zone.prices.none")}</p>}
+      {shown && lines.length === 0 && <p className="mt-3 text-sm text-slate-400">{t("zone.prices.none")}</p>}
       {lines.length > 0 && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
@@ -139,7 +142,7 @@ export function ZonePrices({ slug, lang, initial, nearestCity }: { slug: string;
                       <tr className="bg-slate-950/40">
                         <td colSpan={cols} className="px-2 py-2">
                           <ul className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                            {(data?.cities ?? []).map((c) => (
+                            {(shown?.cities ?? []).map((c) => (
                               <li key={c} className="flex justify-between gap-2">
                                 <span className="text-slate-400">{c}</span>
                                 <span className="text-slate-200">{l.cities[c]?.sellMin == null ? "—" : nf.format(l.cities[c].sellMin!)} / {l.cities[c]?.buyMax == null ? "—" : nf.format(l.cities[c].buyMax!)}</span>

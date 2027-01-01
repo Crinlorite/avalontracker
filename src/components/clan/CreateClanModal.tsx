@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDialog } from "@/hooks/useDialog";
 import { apiErrorText, thrownText } from "@/lib/api-error-text";
 
 export function CreateClanModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
@@ -10,6 +11,7 @@ export function CreateClanModal({ onClose, onCreated }: { onClose: () => void; o
   const [guildName, setGuildName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { t, lang } = useLanguage();
+  const { titleId, dialog } = useDialog<HTMLFormElement>();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -33,8 +35,8 @@ export function CreateClanModal({ onClose, onCreated }: { onClose: () => void; o
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6">
-        <h2 className="text-xl font-bold text-white">{t("createClan.title")}</h2>
+      <form {...dialog} onSubmit={submit} onClick={(e) => e.stopPropagation()} className="outline-none w-full max-w-md space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-6">
+        <h2 id={titleId} className="text-xl font-bold text-white">{t("createClan.title")}</h2>
         <div className="space-y-2 rounded border border-slate-800 bg-slate-950 p-3 text-xs text-slate-400">
           <p>
             {interpolate(t("createClan.requirementVigil"), {
